@@ -96,9 +96,11 @@ export function CharacterStudio({ store, tenantId }: { store: NexaStore; tenantI
       <div className="admin-card">
         <div className="admin-label">Animation intensity &amp; voice</div>
         <p style={{ color: "var(--muted)", fontSize: 13 }}>
-          Animation intensity presets and TTS voice selection are not wired in Phase 1 — the animation engine
-          currently runs at one tuned intensity per state, and voice output is a widget-level mute toggle with no
-          TTS provider connected yet. Both are flagged for Phase 2 (see IMPLEMENTATION.md).
+          Voice input/output uses the visitor's own browser (Web Speech API) — speech-to-text for typing by
+          voice, and text-to-speech for spoken replies, muted by default with a widget mute toggle. There's no
+          per-character voice selection; it uses whatever voice the visitor's browser and OS provide for the
+          widget's language. Animation intensity presets are not wired yet — the animation engine currently runs
+          at one tuned intensity per state. See IMPLEMENTATION.md.
         </p>
       </div>
     </div>
