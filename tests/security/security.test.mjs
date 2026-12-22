@@ -290,6 +290,20 @@ test("the real admin store works end to end for a signed-in administrator", asyn
   await store.upsertRule({ id: "n", tenantId: "acme", name: "n", trigger: { kind: "event", eventName: "e" }, animation: "happy", enabled: true });
   const cfg = await store.getResponseConfig();
   await store.setResponseConfig(cfg);
+  // Character Studio once saved character/name/brand colour/theme/default
+  // language to localStorage only, so a saved change never reached the
+  // widget (found on a live trial) — this is the read-modify-write round
+  // trip it now does, checked end to end through to what a visitor loads.
+  await store.setResponseConfig({ ...cfg, character: "nova", assistantName: "Nova", brandColor: "#FF8800", theme: "dark", defaultLanguage: "de" });
+  const { WidgetStore: WS } = await load("src/intelligence/widgetStore.ts");
+  const published = await new WS({ tenantId: "acme", supabaseUrl: s.url, supabaseAnonKey: PUBLISHABLE }).load();
+  assert.equal(published.responseConfig.character, "nova");
+  assert.equal(published.responseConfig.assistantName, "Nova");
+  assert.equal(published.responseConfig.brandColor, "#FF8800");
+  assert.equal(published.responseConfig.theme, "dark");
+  assert.equal(published.responseConfig.defaultLanguage, "de");
+  // Restore, so the widget-store test above keeps seeing the fixture's defaults.
+  await store.setResponseConfig(cfg);
   assert.ok((await store.listActions()).length >= 4 && (await store.listRules()).length >= 3);
   assert.ok((await store.listConversationTurns()).some((t) => t.text === "SECRET-chat-acme"));
   assert.equal((await store.callEdgeFunction("nexa-website-ingest", { url: "https://page.test/" })).text, "Visible");

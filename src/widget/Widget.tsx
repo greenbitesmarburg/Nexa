@@ -49,14 +49,37 @@ export function dispatchNexaEvent(tenantId: string, eventName: string) {
   eventHandlers.get(tenantId)?.(eventName);
 }
 
+// Character, display name, brand colour, theme, default language and
+// remote-voice consent can be overridden per tenant from Character Studio
+// (stored in nexa_response_config, published by nexa_widget_bootstrap) —
+// this is the widget's own appearance state, starting from the embed
+// script/component's config and updated once that data loads, so a saved
+// admin choice reaches the live widget without a code change on the host
+// site. Any field an admin never saved comes back undefined and keeps the
+// embed's own value.
+type Appearance = Pick<
+  NexaConfig,
+  "character" | "assistantName" | "brandColor" | "theme" | "defaultLanguage" | "position" | "allowRemoteVoice"
+>;
+
 export function Widget({ config }: WidgetProps) {
-  const character = CHARACTERS[config.character] ?? CHARACTERS.alex;
+  const [appearance, setAppearance] = useState<Appearance>({
+    character: config.character,
+    assistantName: config.assistantName,
+    brandColor: config.brandColor,
+    theme: config.theme,
+    defaultLanguage: config.defaultLanguage,
+    position: config.position,
+    allowRemoteVoice: config.allowRemoteVoice,
+  });
+  const character = CHARACTERS[appearance.character] ?? CHARACTERS.alex;
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [locale, setLocale] = useState<Locale>(config.defaultLanguage ?? "en");
+  const initialDefaultLanguage = useRef<Locale>(config.defaultLanguage ?? "en");
+  const [locale, setLocale] = useState<Locale>(initialDefaultLanguage.current);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -68,7 +91,7 @@ export function Widget({ config }: WidgetProps) {
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
 
   const speechIn = useSpeechInput(locale, (text) => send(text));
-  const speechOut = useSpeechOutput(config.allowRemoteVoice ?? false);
+  const speechOut = useSpeechOutput(appearance.allowRemoteVoice ?? false);
 
   const store = useMemo(() => new WidgetStore(config), [config.tenantId, config.supabaseUrl, config.supabaseAnonKey]);
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
@@ -93,6 +116,20 @@ export function Widget({ config }: WidgetProps) {
       }
       const { knowledge, rules, actions: actionList, responseConfig: respCfg } = data;
       if (cancelled) return;
+      setAppearance((a) => ({
+        character: respCfg.character ?? a.character,
+        assistantName: respCfg.assistantName ?? a.assistantName,
+        brandColor: respCfg.brandColor ?? a.brandColor,
+        theme: respCfg.theme ?? a.theme,
+        defaultLanguage: respCfg.defaultLanguage ?? a.defaultLanguage,
+        position: respCfg.position ?? a.position,
+        allowRemoteVoice: respCfg.allowRemoteVoice ?? a.allowRemoteVoice,
+      }));
+      // Only adopt the saved default language if the visitor hasn't already
+      // switched locale themselves since the widget mounted.
+      if (respCfg.defaultLanguage && respCfg.defaultLanguage !== initialDefaultLanguage.current) {
+        setLocale((l) => (l === initialDefaultLanguage.current ? respCfg.defaultLanguage! : l));
+      }
       const local = new LocalIntelligenceEngine(knowledge, rules, {
         greetingText: respCfg.greetings,
         fallbackText: respCfg.fallback,
@@ -168,7 +205,7 @@ export function Widget({ config }: WidgetProps) {
     setOpen(true);
     engine.transition("greeting", 2400);
     if (messages.length === 0) {
-      const greetText = config.greeting?.[locale] ?? (locale === "de" ? `Hallo, ich bin ${config.assistantName ?? character.name}!` : `Hi, I'm ${config.assistantName ?? character.name}!`);
+      const greetText = config.greeting?.[locale] ?? (locale === "de" ? `Hallo, ich bin ${appearance.assistantName ?? character.name}!` : `Hi, I'm ${appearance.assistantName ?? character.name}!`);
       setMessages([{ id: uid(), role: "assistant", text: greetText, createdAt: new Date().toISOString() }]);
     }
   }
@@ -231,13 +268,13 @@ export function Widget({ config }: WidgetProps) {
   const suggested: string[] = config.suggestedQuestions?.[locale] ?? [];
 
   return (
-    <div className="nexa-root" data-position={config.position} data-theme={resolveTheme(config.theme)} data-open={open || undefined} style={{ ["--nexa-brand-color" as any]: config.brandColor }}>
+    <div className="nexa-root" data-position={appearance.position} data-theme={resolveTheme(appearance.theme)} data-open={open || undefined} style={{ ["--nexa-brand-color" as any]: appearance.brandColor }}>
       {open && (
         <div className="nexa-panel" data-closing={closing || undefined}>
           <div className="nexa-header">
             <CharacterAvatar character={character} state={animState} size={56} reducedMotion={reducedMotion} />
             <div>
-              <div className="nexa-header__name">{config.assistantName ?? character.name}</div>
+              <div className="nexa-header__name">{appearance.assistantName ?? character.name}</div>
               <div className="nexa-header__status">{t(locale, "online")}</div>
             </div>
             <div className="nexa-header__actions">
@@ -322,7 +359,7 @@ export function Widget({ config }: WidgetProps) {
         </div>
       )}
 
-      <button ref={launcherRef} className="nexa-launcher" onClick={() => (open ? closePanel() : openPanel())} aria-label={config.assistantName ?? character.name}>
+      <button ref={launcherRef} className="nexa-launcher" onClick={() => (open ? closePanel() : openPanel())} aria-label={appearance.assistantName ?? character.name}>
         <CharacterAvatar character={character} state={open ? "idle" : animState} size={62} reducedMotion={reducedMotion} />
       </button>
     </div>

@@ -522,7 +522,8 @@ unrelated later change can't break their build.
 | `package.json` version | Commit  | What changed |
 |---|---|---|
 | 0.1.0 | `196d971` | First version of `AdminApp`/`NexaAssistant` as installable compiled components. React 18 only; `dist-lib` built via `prepare` at install time (later found unreliable); no Turbopack/onnxruntime fix. |
-| 0.2.0 | `43c8660` | React 19 support; fixed the Turbopack build failure caused by onnxruntime-web's dead code (audio/video transcription unavailable via the compiled admin component as a result — see "Embedding the admin dashboard"); `dist-lib` committed directly, no more `prepare`-at-install-time step; iframe framing restricted via `vercel.admin.json.example`. |
+| 0.2.0 | `43c8660`–`e97d15e` | React 19 support; fixed the Turbopack build failure caused by onnxruntime-web's dead code (audio/video transcription unavailable via the compiled admin component as a result — see "Embedding the admin dashboard"); `dist-lib` committed directly, no more `prepare`-at-install-time step; iframe framing restricted via `vercel.admin.json.example`; verified cross-site iframe sign-in. |
+| 0.3.0 | (pending) | Character Studio actually saves to the database (migration 0003) — it previously only wrote to `localStorage`, so a saved character/name/brand colour/theme/default-language change never reached the live widget; `nexa_widget_bootstrap` now publishes those fields. Admin CSS (`.admin-shell`) now sets its own text/form/link colours and font instead of relying on `body`, so the compiled admin component stays legible when mounted inside a host page that has its own global reset (e.g. Tailwind preflight). |
 
 ## Testing performed this session
 

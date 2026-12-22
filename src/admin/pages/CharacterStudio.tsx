@@ -2,9 +2,7 @@ import React, { useEffect, useState } from "react";
 import { CHARACTER_LIST } from "../../core/characters";
 import { CharacterAvatar } from "../../core/CharacterSVG";
 import type { CharacterId, NexaConfig } from "../../core/types";
-import type { NexaStore } from "../../intelligence/store";
-
-const CONFIG_KEY = "config";
+import type { NexaStore, ResponseConfig } from "../../intelligence/store";
 
 export function CharacterStudio({ store, tenantId }: { store: NexaStore; tenantId: string }) {
   const [character, setCharacter] = useState<CharacterId>("alex");
@@ -12,32 +10,54 @@ export function CharacterStudio({ store, tenantId }: { store: NexaStore; tenantI
   const [brandColor, setBrandColor] = useState("#1F3A5F");
   const [tone, setTone] = useState<NexaConfig["theme"]>("light");
   const [language, setLanguage] = useState("en");
-  const [saved, setSaved] = useState(false);
+  const [loaded, setLoaded] = useState<ResponseConfig | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
   useEffect(() => {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(`nexa:${tenantId}:${CONFIG_KEY}`) : null;
-    if (raw) {
-      const cfg = JSON.parse(raw);
+    let cancelled = false;
+    store.getResponseConfig().then((cfg) => {
+      if (cancelled) return;
+      setLoaded(cfg);
       setCharacter(cfg.character ?? "alex");
       setAssistantName(cfg.assistantName ?? "");
       setBrandColor(cfg.brandColor ?? "#1F3A5F");
       setTone(cfg.theme ?? "light");
       setLanguage(cfg.defaultLanguage ?? "en");
-    }
-  }, [tenantId]);
-
-  function save() {
-    const cfg: Partial<NexaConfig> = {
-      tenantId,
-      character,
-      assistantName: assistantName || undefined,
-      brandColor,
-      theme: tone,
-      defaultLanguage: language,
+    });
+    return () => {
+      cancelled = true;
     };
-    localStorage.setItem(`nexa:${tenantId}:${CONFIG_KEY}`, JSON.stringify(cfg));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+  }, [store, tenantId]);
+
+  async function save() {
+    setSaving(true);
+    setStatus("idle");
+    setErrorDetail(null);
+    try {
+      // Read-modify-write on the shared nexa_response_config row: Response
+      // Builder owns greetings/fallback/prohibited-topics in the same row,
+      // so only the fields this page owns are changed here.
+      const current = loaded ?? (await store.getResponseConfig());
+      const next: ResponseConfig = {
+        ...current,
+        character,
+        assistantName: assistantName || undefined,
+        brandColor,
+        theme: tone,
+        defaultLanguage: language,
+      };
+      await store.setResponseConfig(next);
+      setLoaded(next);
+      setStatus("saved");
+      setTimeout(() => setStatus("idle"), 1800);
+    } catch (e) {
+      setStatus("error");
+      setErrorDetail(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const def = CHARACTER_LIST.find((c) => c.id === character)!;
@@ -89,8 +109,13 @@ export function CharacterStudio({ store, tenantId }: { store: NexaStore; tenantI
             </select>
           </div>
         </div>
-        <button className="admin-btn" onClick={save}>Save character configuration</button>
-        {saved && <span style={{ marginLeft: 10, color: "#6FD89B", fontSize: 13 }}>Saved</span>}
+        <button className="admin-btn" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save character configuration"}</button>
+        {status === "saved" && <span style={{ marginLeft: 10, color: "#6FD89B", fontSize: 13 }}>Saved — live on the assistant</span>}
+        {status === "error" && (
+          <span role="alert" style={{ marginLeft: 10, color: "#E8637A", fontSize: 13 }}>
+            Could not save{errorDetail ? `: ${errorDetail}` : ""}
+          </span>
+        )}
       </div>
 
       <div className="admin-card">

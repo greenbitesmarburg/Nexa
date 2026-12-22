@@ -1,4 +1,4 @@
-import type { Locale } from "../core/types";
+import type { CharacterId, Locale, NexaConfig } from "../core/types";
 
 // Used by both the public widget store and the admin store. Keep this file
 // free of dependencies: it is part of the widget bundle.
@@ -8,6 +8,17 @@ export interface ResponseConfig {
   fallback: Record<Locale, string>;
   prohibitedTopics: string[];
   prohibitedReply: Record<Locale, string>;
+  /** Character Studio's settings — optional, and left out of
+   * DEFAULT_RESPONSE_CONFIG on purpose: undefined here means "no saved
+   * override", so the widget keeps using whatever its own embed
+   * script/component config says until an admin actually saves one. */
+  character?: CharacterId;
+  assistantName?: string;
+  brandColor?: string;
+  theme?: NexaConfig["theme"];
+  defaultLanguage?: Locale;
+  position?: NexaConfig["position"];
+  allowRemoteVoice?: boolean;
 }
 
 export const DEFAULT_RESPONSE_CONFIG: ResponseConfig = {
