@@ -179,10 +179,72 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   below): Cancel does nothing, Yes runs the action.
 - **Lightweight conversation context**: a short follow-up message that
   scores too low alone is retried combined with the previous question
-  before falling back — a heuristic, not real dialogue-state tracking or
-  semantic retrieval (neither is implemented; true semantic/embedding
-  search would need a model, and no model host is in this environment's
-  network allowlist).
+  before falling back — a heuristic, not real dialogue-state tracking.
+- **Local lexical-semantic retrieval** (`src/intelligence/localEngine.ts`,
+  `LexicalSemanticIndex`): Mode A now ranks every approved knowledge item by
+  the *better* of its Fuse fuzzy-match score and an IDF-weighted
+  bag-of-words cosine similarity score, with a short bilingual (EN/DE)
+  stopword list removed first. This is classic statistical IR, not a
+  deep-learning embedding model — no model host is in this environment's
+  network allowlist, and shipping one to the browser would work against
+  "keep the assistant lightweight". It genuinely fixes the paraphrase gap
+  found during testing when the paraphrase still shares distinctive words:
+  "do you do gift wrapping" against a knowledge item titled "Do you offer
+  gift wrapping services?" scored 0.34 (below the 0.45 threshold, wrongly
+  escalated) before this change, and 0.85 after — verified with a
+  standalone script exercising the real engine class, not by inspection.
+  It will not bridge a paraphrase with no shared vocabulary at all ("gift
+  wrapping" vs. "present packaging") — that still needs an admin-configured
+  synonym or a true embedding model.
+- **Conversation analytics** (`NexaStore.listConversationTurns`, Overview
+  and Conversation Management admin pages): reads back the turns
+  `logConversationTurn` already wrote (Supabase or localStorage), and
+  computes conversation count, message volume, escalation rate, "answered
+  without escalation" percentage, most-asked questions (grouped by exact
+  text, not semantic clustering), and a list of unanswered customer
+  questions. Verified live with seeded conversation data across two
+  sessions. Found and fixed a real bug while verifying this: the unanswered-
+  questions filter computed the "is this user turn's reply an escalation"
+  check using the index of the already-filtered (user-only) array instead
+  of the original newest-first turns array, so it flagged the wrong
+  question in a multi-turn session — confirmed wrong via screenshot, fixed,
+  and re-verified with the same seeded data. Thumbs-up/down satisfaction
+  scoring is not implemented — there's no UI to submit it yet.
+
+- **AI provider adapters** (`supabase/functions/nexa-ai-proxy/index.ts`):
+  a reference backend for `aiProvider.endpoint` — Mode B (Ollama) and Mode C
+  (Claude/OpenAI/Gemini) were previously "bring your own backend" with no
+  example. This one does: reads the tenant's approved knowledge (service
+  role, same pattern as `nexa-auth`), builds a system prompt that tells the
+  model to answer only from those facts and say it isn't sure otherwise,
+  calls the selected provider, and returns the same
+  `{text, animation, confidence, escalate?}` shape the local engine returns.
+  Provider keys are Supabase secrets, never in the browser. **Not exercised
+  against real provider APIs in this project's own testing** — that would
+  spend the project's money — but each provider's response-field
+  extraction (`data.message.content` for Ollama, `data.content[0].text` for
+  Claude, etc.) was verified against realistic fixture JSON matching each
+  provider's documented response shape. Like `nexa-auth`, this Deno edge
+  function itself could not be run end-to-end in this environment (no Deno
+  runtime available) — deploy and smoke-test it against your own Supabase
+  project before relying on it in production. `IntelligenceRouter` now also
+  sends `tenantId` in its POST body so this adapter knows whose knowledge to
+  read.
+
+- **Voice input/output** (`src/widget/useSpeech.ts`): wraps the browser's
+  native Web Speech API — `SpeechRecognition` for speech-to-text and
+  `speechSynthesis` for text-to-speech — rather than a paid STT/TTS
+  provider. Both hooks feature-detect and the corresponding control (mic
+  button, mute/unmute toggle) only renders when the browser actually has
+  the API; support is genuinely uneven (good in Chrome/Edge, partial
+  Safari, largely absent Firefox), so this degrades to "control hidden",
+  never a broken button. Text-to-speech is muted by default — a widget that
+  starts talking unprompted is a worse experience than one that waits to be
+  asked, so the user opts in via the header toggle. Verified live: in
+  headless Chromium (where both APIs exist) the mic and mute controls
+  render, toggling mute actually flips `speechSynthesis.speak()` from
+  never-called to called with the reply text (checked by intercepting the
+  real `speak` call, not by reading the code).
 
 ## Testing performed this session
 

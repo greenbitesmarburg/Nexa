@@ -11,6 +11,8 @@ export const UI_STRINGS: Record<string, Record<string, string>> = {
     close: "Close",
     mute: "Mute voice",
     unmute: "Unmute voice",
+    startListening: "Start voice input",
+    stopListening: "Stop voice input",
   },
   de: {
     inputPlaceholder: "Nachricht eingeben...",
@@ -21,6 +23,8 @@ export const UI_STRINGS: Record<string, Record<string, string>> = {
     close: "Schließen",
     mute: "Stumm schalten",
     unmute: "Ton einschalten",
+    startListening: "Spracheingabe starten",
+    stopListening: "Spracheingabe beenden",
   },
 };
 

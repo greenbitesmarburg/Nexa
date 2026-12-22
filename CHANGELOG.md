@@ -2,6 +2,40 @@
 
 All notable changes to NEXA are recorded here, newest first.
 
+## [Unreleased] — Phase 2 continued
+
+### Added
+- Voice input/output via the browser's own Web Speech API — a mic button
+  (speech-to-text) and a mute/unmute toggle (text-to-speech on replies,
+  muted by default). No paid provider; controls only show when the
+  browser's API actually exists. Verified live by intercepting the real
+  `speechSynthesis.speak()` call.
+- `supabase/functions/nexa-ai-proxy` — a reference backend for Mode B/C
+  (`aiProvider.endpoint`), grounding Ollama/Claude/OpenAI/Gemini in the
+  tenant's approved knowledge so the model can't invent answers. Provider
+  keys stay server-side as Supabase secrets. Each provider's response-field
+  extraction was verified against realistic fixture JSON; the function
+  itself wasn't run against real provider APIs (cost) or a live Deno
+  runtime (none available in this environment) — deploy and smoke-test
+  before production use. `IntelligenceRouter` now sends `tenantId` so this
+  adapter knows whose knowledge base to read.
+- Local lexical-semantic retrieval layer in `LocalIntelligenceEngine`,
+  blended with the existing Fuse fuzzy matching — closes the paraphrase gap
+  (0.34 → 0.85 confidence on the test case from last session) without a
+  model download.
+- `NexaStore.listConversationTurns()` — reads back logged conversation
+  turns (Supabase or localStorage). Backs real conversation analytics on
+  the admin Overview page (conversation count, escalation rate,
+  most-asked questions) and a rebuilt Conversation Management page
+  (per-session turn/escalation counts, unanswered-question list).
+
+### Fixed
+- Conversation Management's "unanswered customer questions" list picked
+  the wrong question in a multi-turn session — it indexed into the
+  original turns array using an index from an already-filtered array.
+  Found and fixed while verifying the new analytics live, not by
+  inspection.
+
 ## [0.2.0] — 2026-12-22 — Phase 2 slice + Phase 1 hardening
 
 ### Added

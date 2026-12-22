@@ -23,7 +23,10 @@ export interface ConversationContext {
  * like AssistantReply. This file only does the routing + fallback.
  */
 export class IntelligenceRouter {
-  constructor(private local: LocalIntelligenceEngine, private config: Pick<NexaConfig, "intelligenceMode" | "aiProvider">) {}
+  constructor(
+    private local: LocalIntelligenceEngine,
+    private config: Pick<NexaConfig, "intelligenceMode" | "aiProvider" | "tenantId">
+  ) {}
 
   async respond(query: string, locale: Locale, context: ConversationContext = {}): Promise<AssistantReply> {
     const mode = this.config.intelligenceMode ?? "local";
@@ -37,7 +40,7 @@ export class IntelligenceRouter {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: query, locale, context, provider: this.config.aiProvider }),
+        body: JSON.stringify({ message: query, locale, context, provider: this.config.aiProvider, tenantId: this.config.tenantId }),
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) throw new Error(`Provider endpoint returned ${res.status}`);

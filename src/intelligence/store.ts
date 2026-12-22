@@ -271,6 +271,54 @@ export class NexaStore {
     existing.push({ role, text, meta, createdAt: new Date().toISOString() });
     this.localSet(key, existing);
   }
+
+  /**
+   * Reads back logged conversation turns for this tenant, newest first,
+   * capped at `limit` (default 500 — enough for the admin's analytics and
+   * conversation review without pulling an unbounded table). Backs the
+   * Overview analytics and Conversation Management list.
+   */
+  async listConversationTurns(limit = 500): Promise<ConversationTurnRecord[]> {
+    const client = await this.getClient();
+    if (client) {
+      const { data, error } = await client
+        .from("nexa_conversation_messages")
+        .select("session_id, role, text, meta, created_at")
+        .eq("tenant_id", this.tenantId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({
+        sessionId: r.session_id,
+        role: r.role,
+        text: r.text,
+        meta: r.meta ?? {},
+        createdAt: r.created_at,
+      }));
+    }
+    if (typeof localStorage === "undefined") return [];
+    const turns: ConversationTurnRecord[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)!;
+      const m = key.match(new RegExp(`^${this.localPrefix}conversation:(.+)$`));
+      if (!m) continue;
+      const sessionId = m[1];
+      const raw = JSON.parse(localStorage.getItem(key) || "[]") as any[];
+      for (const turn of raw) {
+        turns.push({ sessionId, role: turn.role, text: turn.text, meta: turn.meta ?? {}, createdAt: turn.createdAt });
+      }
+    }
+    turns.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+    return turns.slice(0, limit);
+  }
+}
+
+export interface ConversationTurnRecord {
+  sessionId: string;
+  role: "user" | "assistant" | "system";
+  text: string;
+  meta: Record<string, unknown>;
+  createdAt: string;
 }
 
 function toRowKnowledge(i: KnowledgeItem) {

@@ -1,18 +1,37 @@
-import React, { useEffect, useState } from "react";
-import type { NexaStore } from "../../intelligence/store";
+import React, { useEffect, useMemo, useState } from "react";
+import type { NexaStore, ConversationTurnRecord } from "../../intelligence/store";
 import type { KnowledgeItem, BehaviourRule } from "../../core/types";
 
 export function Overview({ store }: { store: NexaStore }) {
   const [knowledge, setKnowledge] = useState<KnowledgeItem[]>([]);
   const [rules, setRules] = useState<BehaviourRule[]>([]);
+  const [turns, setTurns] = useState<ConversationTurnRecord[]>([]);
 
   useEffect(() => {
     store.listKnowledge().then(setKnowledge);
     store.listRules().then(setRules);
+    store.listConversationTurns().then(setTurns);
   }, [store]);
 
   const approved = knowledge.filter((k) => k.status === "approved").length;
   const pending = knowledge.filter((k) => k.status === "pending").length;
+
+  const userTurns = useMemo(() => turns.filter((t) => t.role === "user"), [turns]);
+  const assistantTurns = useMemo(() => turns.filter((t) => t.role === "assistant"), [turns]);
+  const sessionCount = useMemo(() => new Set(turns.map((t) => t.sessionId)).size, [turns]);
+  const escalations = useMemo(() => assistantTurns.filter((t) => t.meta?.escalate).length, [assistantTurns]);
+  const resolutionRate = assistantTurns.length > 0 ? Math.round(((assistantTurns.length - escalations) / assistantTurns.length) * 100) : null;
+
+  // Top questions by normalised frequency — a simple count, not clustering or
+  // semantic grouping, so near-duplicate phrasings still show as separate rows.
+  const topQuestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of userTurns) {
+      const key = t.text.trim().toLowerCase();
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [userTurns]);
 
   return (
     <div>
@@ -30,12 +49,31 @@ export function Overview({ store }: { store: NexaStore }) {
         </div>
       )}
 
+      <div className="admin-grid">
+        <Stat label="Conversations" value={sessionCount} />
+        <Stat label="Customer messages" value={userTurns.length} />
+        <Stat label="Escalated / unanswered" value={escalations} />
+        <Stat label="Answered without escalation" value={resolutionRate === null ? "—" : `${resolutionRate}%`} />
+      </div>
+
       <div className="admin-card">
-        <div className="admin-label">Phase 1 scope</div>
-        <p style={{ color: "var(--muted)", fontSize: 13 }}>
-          Conversation volume, satisfaction scores and completed-action metrics need a conversation analytics
-          pipeline over Supabase data and are planned for Phase 2. Today this page reflects knowledge base and
-          behaviour-rule configuration only, which is what the local intelligence engine actually uses to answer.
+        <div className="admin-label">Most-asked questions</div>
+        {topQuestions.length === 0 ? (
+          <p style={{ color: "var(--muted)", fontSize: 13 }}>No conversations logged yet.</p>
+        ) : (
+          <table className="admin-table">
+            <thead><tr><th>Question</th><th>Times asked</th></tr></thead>
+            <tbody>
+              {topQuestions.map(([q, count]) => (
+                <tr key={q}><td>{q}</td><td>{count}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 8 }}>
+          Grouped by exact text match, not semantic clustering — two differently-worded versions of the same
+          question are counted separately. Satisfaction scoring (thumbs up/down on replies) isn't implemented
+          yet; this reads only "escalated" vs "answered" from the confidence threshold.
         </p>
       </div>
     </div>

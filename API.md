@@ -115,6 +115,17 @@ const result: ActionResult = await executeAction(action, payload);
 The widget shows a confirm/cancel bubble before calling this when
 `action.requiresConfirmation` is true.
 
+## AI provider adapter (`supabase/functions/nexa-ai-proxy/index.ts`)
+
+A reference backend to point `aiProvider.endpoint` at for Mode B/C. Reads
+the tenant's approved knowledge, grounds the model in it, and returns the
+same `AssistantReply`-shaped JSON `IntelligenceRouter` expects. Provider
+keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) are Supabase
+secrets; Ollama needs only `OLLAMA_URL` since it's self-hosted. Deploy with
+`supabase functions deploy nexa-ai-proxy`. `IntelligenceRouter` includes
+`tenantId` in its request body so this function knows whose knowledge to
+read.
+
 ## `NexaStore` (`src/intelligence/store.ts`)
 
 Tenant-scoped persistence, Supabase or localStorage depending on whether
@@ -133,6 +144,7 @@ await store.upsertAction(action);
 await store.getResponseConfig();
 await store.setResponseConfig(config);
 await store.logConversationTurn(sessionId, "user" | "assistant", text, meta?);
+await store.listConversationTurns(limit?); // newest-first, default limit 500 — backs admin analytics
 ```
 
 With `widgetKey` set, the store's first Supabase call POSTs
