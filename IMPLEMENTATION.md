@@ -275,6 +275,55 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   lightweight" in this environment (Tesseract.js, the usual free option,
   downloads a multi-megabyte language model at runtime).
 
+- **Excel ingestion** (`extractXlsxRows` in fileExtract.ts, `parseXlsxRows`
+  in knowledge.ts, via `read-excel-file`): unlike PDF/DOCX/website, a
+  spreadsheet has real row/column structure, so auto-splitting each row
+  into its own knowledge item is reliable — same convention as the existing
+  CSV parser (a `question`/`answer`/optional `category` header row).
+  Verified live with a real `.xlsx` file (built with `openpyxl`): two rows
+  in, two correctly separated, correctly labelled items out.
+  **Dependency note**: the obvious first choice, the `xlsx` (SheetJS)
+  package, has an unpatched prototype-pollution and ReDoS advisory with "no
+  fix available" on the npm registry (the maintainers publish patched
+  builds only via their own CDN, not npm) — not acceptable for a tool that
+  parses untrusted uploaded files. `exceljs` was tried next and rejected
+  for the same reason: a transitive dependency (`unzipper`) has an
+  unpatched Zip Slip arbitrary-file-write advisory. `read-excel-file` has
+  neither issue (`npm audit` confirms) and was used instead.
+- **OCR** (`extractImageOcrText` in fileExtract.ts, via Tesseract.js, WASM,
+  admin-dashboard only): the coordinator correctly pointed out that the
+  "lightweight widget" concern doesn't apply here, since OCR only runs in
+  the admin build, not the public widget. Tesseract.js defaults to fetching
+  its worker script, WASM core and language trained-data from
+  `cdn.jsdelivr.net`, which is outside this project's allowed network
+  hosts — so all of those are bundled locally instead:
+  `src/admin/public/tesseract/` (worker script + WASM core, copied from
+  `node_modules`) and `src/admin/public/tessdata/` (English + German
+  trained data, ~5.6MB combined, fetched once from
+  `raw.githubusercontent.com/tesseract-ocr/tessdata_fast`, which this
+  environment does allow, and committed to the repo so a fresh clone needs
+  no further download). Verified live end-to-end: uploaded a real
+  generated test image reading "Store hours: Mon-Fri 9am to 6pm", with
+  network-request logging confirmed zero requests left the page's own
+  origin, and the OCR'd text came back correct. Lands as one reviewable
+  item per image, same reasoning as PDF/DOCX/website above — OCR output is
+  free text with no inherent Q&A structure either.
+- **Audio/video transcription — investigated, not implemented**: the
+  natural free, local option is a WASM-compiled Whisper model (e.g. via
+  transformers.js or whisper.cpp's WASM build), mirroring the OCR approach
+  above. Checked directly: every practical distribution of Whisper's model
+  weights (Xenova's ONNX conversions, ggerganov/whisper.cpp's ggml files)
+  resolves to `huggingface.co`, which this project's network access
+  refused when tested (`agent-proxy: no rule or network setting allows
+  this host`). There is no model-weight mirror on this project's other
+  allowed hosts that could be verified as the genuine, unmodified model
+  without real risk of trusting an unverified binary. This is a concrete,
+  checked blocker, not an assumption — if `huggingface.co` is added to this
+  environment's allowed hosts, the same bundling approach used for
+  Tesseract.js's data above (download once, commit, serve from the admin's
+  own origin) should work for a Whisper-tiny/-base model too; that would
+  need redoing as its own piece of work, not a quick follow-on to this one.
+
 ## Testing performed this session
 
 - `tsc --noEmit` — passes, no type errors, after every change.

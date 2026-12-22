@@ -36,6 +36,52 @@ export async function extractPdfText(file: File): Promise<string> {
   return text;
 }
 
+/**
+ * A spreadsheet has real row/column structure, unlike a PDF or DOCX's free
+ * text — so unlike those, auto-splitting each row into its own knowledge
+ * item is reliable here (same as the existing CSV parser). Returns the raw
+ * 2D array; `parseXlsxRows` in knowledge.ts turns it into items.
+ */
+export async function extractXlsxRows(file: File): Promise<unknown[][]> {
+  const { readSheet } = await import("read-excel-file/browser");
+  return readSheet(file);
+}
+
+/**
+ * OCR for a scanned document or image, via Tesseract.js (WASM, runs
+ * entirely in the browser — no paid vision API). This only transcribes
+ * visible text; it does not understand the image's content, layout or
+ * meaning — see the brief's own distinction between OCR and true visual
+ * understanding. All assets (worker script, WASM core, English + German
+ * trained-data files) are bundled with the admin build and served from its
+ * own origin, specifically so no request goes to Tesseract.js's default
+ * CDN (cdn.jsdelivr.net), which is outside this project's allowed hosts —
+ * and outside many production deployments' CSP/allowlists too. The
+ * trained-data files add ~5.6MB to the admin build; that's a one-time
+ * download for an admin who uses OCR, not something that reaches the
+ * public-facing widget.
+ */
+export async function extractImageOcrText(file: File, locale: "en" | "de" = "en"): Promise<string> {
+  const { createWorker } = await import("tesseract.js");
+  const lang = locale === "de" ? "deu" : "eng";
+  const worker = await createWorker(lang, 1, {
+    workerPath: "/tesseract/worker.min.js",
+    corePath: "/tesseract/tesseract-core-simd-lstm.wasm.js",
+    langPath: "/tessdata",
+    gzip: false,
+  });
+  try {
+    const { data } = await worker.recognize(file);
+    const text = data.text.trim();
+    if (!text) {
+      throw new Error("No text recognised in this image — OCR works best on clear, high-contrast scans.");
+    }
+    return text;
+  } finally {
+    await worker.terminate();
+  }
+}
+
 export async function extractDocxText(file: File): Promise<string> {
   // Vite resolves mammoth's package.json "browser" field automatically, so
   // this pulls in the browser-safe build (no Node fs/zlib) rather than the
@@ -56,7 +102,7 @@ export async function extractDocxText(file: File): Promise<string> {
  * (images needing OCR, audio/video needing transcription) rather than
  * silently producing nothing.
  */
-export async function extractTextFromFile(file: File): Promise<string> {
+export async function extractTextFromFile(file: File, ocrLocale: "en" | "de" = "en"): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase();
   switch (ext) {
     case "txt":
@@ -72,10 +118,7 @@ export async function extractTextFromFile(file: File): Promise<string> {
     case "png":
     case "jpg":
     case "jpeg":
-      throw new Error(
-        "Image OCR is not implemented — this would need either a paid vision API or a local OCR model " +
-          "(e.g. Tesseract.js, which downloads a multi-megabyte language model at runtime). Out of scope for now."
-      );
+      return extractImageOcrText(file, ocrLocale);
     case "mp3":
     case "wav":
     case "mp4":

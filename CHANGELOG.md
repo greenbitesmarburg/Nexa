@@ -5,6 +5,20 @@ All notable changes to NEXA are recorded here, newest first.
 ## [Unreleased] — Phase 2 continued
 
 ### Added
+- Excel (.xlsx/.xls) knowledge ingestion, auto-split per row like CSV
+  (real row/column structure makes this reliable, unlike PDF/DOCX/website).
+  Used `read-excel-file` after rejecting `xlsx` (SheetJS) and `exceljs` for
+  unpatched security advisories affecting untrusted file parsing.
+- OCR for images, admin-dashboard only (Tesseract.js, WASM, English +
+  German). All assets — worker script, WASM core, trained data — bundled
+  locally rather than fetched from Tesseract.js's default CDN at runtime,
+  which this project's network doesn't allow. Verified live with zero
+  network requests leaving the page's own origin.
+- Investigated audio/video transcription (free local Whisper): every
+  practical model-weight distribution resolves to huggingface.co, which
+  this project's network access does not currently allow — not
+  implemented, and documented as a concrete checked blocker rather than an
+  assumption.
 - Knowledge ingestion: PDF and DOCX text extraction (client-side, pdfjs-dist
   + mammoth) and website page ingestion (`supabase/functions/nexa-website-ingest`,
   server-side fetch to avoid CORS). Each lands as one reviewable item per

@@ -93,19 +93,31 @@ own knowledge base.
 
 ## What is NOT implemented yet (be accurate about this)
 
-- PDF and DOCX text extraction (client-side, pdfjs-dist/mammoth) and website
-  page ingestion (server-side fetch, `nexa-website-ingest`) are implemented.
-  Each lands as ONE reviewable item per file/page, not auto-split into
-  separate Q&A pairs — tested against both and confirmed that auto-splitting
-  on blank lines either merges unrelated answers together or duplicates a
-  line as both question and answer, since neither format reliably preserves
-  "this question and this answer are one pair" at the text-extraction
-  level. Splitting a document into distinct items is left to the review
-  step, same as the brief's own ingestion pipeline describes.
-- OCR (scanned PDFs, images) and audio/video transcription are not
-  implemented — no local, dependency-free model fits this environment or a
-  "lightweight widget" without either a paid API or a multi-megabyte
-  runtime download (e.g. Tesseract.js's language models).
+- PDF, DOCX and image (OCR) text extraction (client-side, pdfjs-dist /
+  mammoth / Tesseract.js), Excel (`.xlsx`/`.xls`, client-side, read-excel-file)
+  and website page ingestion (server-side fetch, `nexa-website-ingest`) are
+  all implemented.
+  - PDF/DOCX/image/website each land as ONE reviewable item per file/page,
+    not auto-split into separate Q&A pairs — tested against real converted
+    documents and realistic FAQ HTML and confirmed that auto-splitting on
+    blank lines either merges unrelated answers together or duplicates a
+    line as both question and answer, since none of these formats reliably
+    preserve "this question and this answer are one pair" at the
+    text-extraction level. Structuring is left to the review step, same as
+    the brief's own ingestion pipeline describes.
+  - Excel IS auto-split per row (like CSV) because a spreadsheet has real
+    row/column structure, unlike free text — reliable here where it isn't
+    for the formats above. Needs "question"/"answer" columns, first sheet.
+  - OCR (Tesseract.js, English + German) runs in the admin dashboard only —
+    the admin build bundles its own worker, WASM core and trained-data
+    files (~5.6MB) so nothing is fetched from Tesseract.js's default CDN at
+    runtime; the public-facing widget is unaffected. It transcribes visible
+    text only; it does not understand what an image shows.
+- Audio/video transcription is not implemented. A free, local Whisper model
+  (the natural fit) would need its model weights downloaded from
+  huggingface.co, which this project's network access does not currently
+  allow — see IMPLEMENTATION.md for what was checked and what unblocking it
+  would take.
 - Deep-learning embedding-based retrieval. Mode A now blends Fuse fuzzy
   matching with a local lexical-semantic layer (IDF-weighted bag-of-words
   cosine similarity, bilingual EN/DE stopwords) that catches paraphrases

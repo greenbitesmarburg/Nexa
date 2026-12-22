@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { KnowledgeItem } from "../../core/types";
 import type { NexaStore } from "../../intelligence/store";
-import { draftKnowledgeItem, draftKnowledgeItemFromDocument, parseKnowledgeFile } from "../../intelligence/knowledge";
-import { extractTextFromFile } from "../../intelligence/fileExtract";
+import { draftKnowledgeItem, draftKnowledgeItemFromDocument, parseKnowledgeFile, parseXlsxRows } from "../../intelligence/knowledge";
+import { extractTextFromFile, extractXlsxRows } from "../../intelligence/fileExtract";
 
 export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantId: string }) {
   const [items, setItems] = useState<KnowledgeItem[]>([]);
@@ -10,6 +10,7 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
   const [q, setQ] = useState("");
   const [a, setA] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const [ocrLocale, setOcrLocale] = useState<"en" | "de">("en");
 
   async function refresh() {
     setItems(await store.listKnowledge());
@@ -24,11 +25,19 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
     for (const file of Array.from(files)) {
       try {
         const ext = file.name.split(".").pop()?.toLowerCase();
-        const text = await extractTextFromFile(file);
-        const parsed =
-          ext === "pdf" || ext === "docx"
-            ? draftKnowledgeItemFromDocument(tenantId, file.name, text, ext)
-            : parseKnowledgeFile(tenantId, file.name, text);
+        let parsed: KnowledgeItem[];
+        if (ext === "xlsx" || ext === "xls") {
+          const rows = await extractXlsxRows(file);
+          parsed = parseXlsxRows(tenantId, rows, file.name);
+        } else {
+          const text = await extractTextFromFile(file, ocrLocale);
+          parsed =
+            ext === "pdf" || ext === "docx"
+              ? draftKnowledgeItemFromDocument(tenantId, file.name, text, ext)
+              : ext === "png" || ext === "jpg" || ext === "jpeg"
+                ? draftKnowledgeItemFromDocument(tenantId, file.name, text, "image-ocr")
+                : parseKnowledgeFile(tenantId, file.name, text);
+        }
         await store.upsertKnowledge(parsed);
       } catch (e: any) {
         setError(`${file.name}: ${e.message}`);
@@ -90,14 +99,30 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
         style={{ borderStyle: "dashed", textAlign: "center", cursor: "pointer" }}
         onClick={() => fileRef.current?.click()}
       >
-        <div>Drag &amp; drop .txt, .md, .json, .csv, .pdf or .docx files here, or click to browse</div>
+        <div>Drag &amp; drop .txt, .md, .json, .csv, .xlsx, .pdf, .docx, .png or .jpg files here, or click to browse</div>
         <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
-          PDF and DOCX text is extracted in your browser and lands as one item per file for you to split or edit
-          below — automatically re-splitting a document into separate Q&amp;A pairs isn't reliable, so this
-          doesn't pretend to. A scanned (image-only) PDF, or images/audio/video, need OCR or transcription,
-          which isn't implemented — see IMPLEMENTATION.md for why.
+          .xlsx needs a "question" and "answer" column (first sheet, first row), same convention as CSV — each
+          row becomes its own item. PDF, DOCX and image (OCR) text is extracted in your browser and lands as
+          one item per file for you to split or edit below — automatically re-splitting a document into
+          separate Q&amp;A pairs isn't reliable, so this doesn't pretend to. OCR reads the text in an image; it
+          does not understand what the image shows. Audio/video transcription isn't implemented — see
+          IMPLEMENTATION.md for why.
         </div>
-        <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.json,.csv,.pdf,.docx" onChange={(e) => handleFiles(e.target.files)} />
+        <div className="form-field" style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
+          <label>OCR language (for image uploads)</label>
+          <select className="admin-input" value={ocrLocale} onChange={(e) => setOcrLocale(e.target.value as "en" | "de")}>
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          hidden
+          accept=".txt,.md,.json,.csv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
       </div>
       {error && <div className="admin-card" style={{ color: "#E8637A" }}>{error}</div>}
 

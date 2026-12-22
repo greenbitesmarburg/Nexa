@@ -87,6 +87,30 @@ export function parseCsv(tenantId: string, raw: string, sourceRef?: string): Kno
   return items;
 }
 
+/** Excel (.xlsx/.xls): same column convention as CSV — a header row naming
+ * question/answer[/category] columns — but reading already-parsed rows
+ * (from read-excel-file) rather than a raw string, since a spreadsheet's
+ * row/column structure is read directly rather than text-parsed. */
+export function parseXlsxRows(tenantId: string, rows: unknown[][], sourceRef?: string): KnowledgeItem[] {
+  if (rows.length < 2) return [];
+  const cell = (v: unknown) => (v == null ? "" : String(v)).trim();
+  const header = rows[0].map((h) => cell(h).toLowerCase());
+  const qIdx = header.indexOf("question");
+  const aIdx = header.indexOf("answer");
+  const cIdx = header.indexOf("category");
+  if (qIdx === -1 || aIdx === -1) {
+    throw new Error("Spreadsheet must have 'question' and 'answer' columns (first sheet, first row).");
+  }
+  const items: KnowledgeItem[] = [];
+  for (const row of rows.slice(1)) {
+    const q = cell(row[qIdx]);
+    const a = cell(row[aIdx]);
+    if (!q || !a) continue;
+    items.push(draftKnowledgeItem(tenantId, q, a, "xlsx", sourceRef, cIdx > -1 ? cell(row[cIdx]) || undefined : undefined));
+  }
+  return items;
+}
+
 function splitCsvRows(raw: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -136,7 +160,7 @@ const MAX_DOCUMENT_ANSWER_CHARS = 4000;
  * one-line, duplicated-as-both-question-and-answer rows instead of paired
  * Q&A. One reviewable item per page avoids that.
  */
-export function draftKnowledgeItemFromDocument(tenantId: string, filename: string, text: string, sourceType: "pdf" | "docx" | "website"): KnowledgeItem[] {
+export function draftKnowledgeItemFromDocument(tenantId: string, filename: string, text: string, sourceType: "pdf" | "docx" | "website" | "image-ocr"): KnowledgeItem[] {
   const trimmed = text.trim();
   const truncated = trimmed.length > MAX_DOCUMENT_ANSWER_CHARS;
   const answer = truncated

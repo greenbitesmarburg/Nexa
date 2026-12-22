@@ -120,6 +120,7 @@ export type KnowledgeSourceType =
   | "markdown"
   | "json"
   | "csv"
+  | "xlsx"
   | "pdf"
   | "docx"
   | "image-ocr"

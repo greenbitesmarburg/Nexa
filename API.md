@@ -188,7 +188,9 @@ draftKnowledgeItemFromDocument(tenantId, filename, text, "pdf" | "docx" | "websi
 extractTextFromFile(file: File): Promise<string> // dispatches by extension
 extractPdfText(file: File): Promise<string>      // pdfjs-dist; throws if no text layer (scanned PDF)
 extractDocxText(file: File): Promise<string>     // mammoth
-// .png/.jpg/.jpeg, .mp3/.wav, .mp4/.mov all throw a specific "not implemented, here's why" error
+extractImageOcrText(file: File, locale?: "en" | "de"): Promise<string> // Tesseract.js, admin-only, all assets bundled locally
+extractXlsxRows(file: File): Promise<unknown[][]> // read-excel-file; use parseXlsxRows (knowledge.ts) to turn into items
+// .mp3/.wav, .mp4/.mov still throw "not implemented, here's why" — see IMPLEMENTATION.md
 ```
 
 ## `AnimationEngine` (`src/core/animationEngine.ts`)
