@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CHARACTERS } from "../core/characters";
 import { CharacterSVG } from "../core/CharacterSVG";
 import { AnimationEngine } from "../core/animationEngine";
-import type { AnimationState, AssistantReply, ConversationMessage, Locale, NexaConfig, QuickAction } from "../core/types";
+import type { ActionDefinition, AnimationState, AssistantReply, ConversationMessage, Locale, NexaConfig, QuickAction } from "../core/types";
 import { LocalIntelligenceEngine } from "../intelligence/localEngine";
+import { IntelligenceRouter } from "../intelligence/router";
 import { NexaStore } from "../intelligence/store";
+import { executeAction } from "../intelligence/actions";
 import { t } from "./i18n";
 
 export interface WidgetProps {
@@ -28,6 +30,15 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+// Lets embed.ts's window.NexaWidget.fireEvent(eventName) reach whichever
+// Widget instance is currently mounted for a tenant, for host-triggered
+// behaviour rules (order completed -> celebration, etc.) that don't come
+// from something the user typed.
+const eventHandlers = new Map<string, (eventName: string) => void>();
+export function dispatchNexaEvent(tenantId: string, eventName: string) {
+  eventHandlers.get(tenantId)?.(eventName);
+}
+
 export function Widget({ config }: WidgetProps) {
   const character = CHARACTERS[config.character] ?? CHARACTERS.alex;
   const [open, setOpen] = useState(false);
@@ -36,13 +47,16 @@ export function Widget({ config }: WidgetProps) {
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [animState, setAnimState] = useState<AnimationState>("entering");
+  const [pendingAction, setPendingAction] = useState<ActionDefinition | null>(null);
   const sessionId = useRef(uid());
+  const lastQuestion = useRef<string | undefined>(undefined);
   const osReducedMotion = usePrefersReducedMotion();
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
 
   const store = useMemo(() => new NexaStore(config), [config.tenantId, config.supabaseUrl]);
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
-  const [intelligence, setIntelligence] = useState<LocalIntelligenceEngine | null>(null);
+  const [router, setRouter] = useState<IntelligenceRouter | null>(null);
+  const [actions, setActions] = useState<ActionDefinition[]>([]);
 
   useEffect(() => {
     const unsub = engine.subscribe(setAnimState);
@@ -52,11 +66,32 @@ export function Widget({ config }: WidgetProps) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [knowledge, rules] = await Promise.all([store.listKnowledge(), store.listRules()]);
-      if (!cancelled) setIntelligence(new LocalIntelligenceEngine(knowledge, rules));
+      const [knowledge, rules, respCfg, actionList] = await Promise.all([
+        store.listKnowledge(),
+        store.listRules(),
+        store.getResponseConfig(),
+        store.listActions(),
+      ]);
+      if (cancelled) return;
+      const local = new LocalIntelligenceEngine(knowledge, rules, {
+        greetingText: respCfg.greetings,
+        fallbackText: respCfg.fallback,
+        prohibitedTopics: respCfg.prohibitedTopics,
+        prohibitedReply: respCfg.prohibitedReply,
+      });
+      setRouter(new IntelligenceRouter(local, config));
+      setActions(actionList);
+
+      eventHandlers.set(config.tenantId, (eventName) => {
+        const reply = local.handleEvent(eventName);
+        if (!reply) return;
+        engine.transition(reply.animation, 1600);
+        setMessages((m) => [...m, { id: uid(), role: "assistant", text: reply.text, createdAt: new Date().toISOString(), reply }]);
+      });
     })();
     return () => {
       cancelled = true;
+      eventHandlers.delete(config.tenantId);
     };
   }, [store]);
 
@@ -74,7 +109,7 @@ export function Widget({ config }: WidgetProps) {
   }
 
   async function send(text: string) {
-    if (!text.trim() || !intelligence) return;
+    if (!text.trim() || !router) return;
     const userMsg: ConversationMessage = { id: uid(), role: "user", text, createdAt: new Date().toISOString() };
     setMessages((m) => [...m, userMsg]);
     setInput("");
@@ -85,7 +120,8 @@ export function Widget({ config }: WidgetProps) {
     await new Promise((r) => setTimeout(r, 260 + Math.random() * 260)); // perceived "thinking" delay
     engine.transition("thinking");
 
-    const reply: AssistantReply = intelligence.respond(text, locale);
+    const reply: AssistantReply = await router.respond(text, locale, { lastQuestion: lastQuestion.current });
+    lastQuestion.current = reply.sourceIds?.length ? text : lastQuestion.current;
 
     await new Promise((r) => setTimeout(r, 180));
     setIsTyping(false);
@@ -100,6 +136,24 @@ export function Widget({ config }: WidgetProps) {
     };
     setMessages((m) => [...m, assistantMsg]);
     store.logConversationTurn(sessionId.current, "assistant", reply.text, { confidence: reply.confidence, escalate: reply.escalate }).catch(() => {});
+  }
+
+  async function runAction(action: ActionDefinition) {
+    if (action.requiresConfirmation) {
+      setPendingAction(action);
+      return;
+    }
+    await doRunAction(action);
+  }
+
+  async function doRunAction(action: ActionDefinition) {
+    setPendingAction(null);
+    const result = await executeAction(action);
+    engine.transition(result.ok ? "celebrating" : "apologising", 1600);
+    setMessages((m) => [
+      ...m,
+      { id: uid(), role: "assistant", text: result.message, createdAt: new Date().toISOString() },
+    ]);
   }
 
   const suggested: string[] = config.suggestedQuestions?.[locale] ?? [];
@@ -128,12 +182,29 @@ export function Widget({ config }: WidgetProps) {
             {isTyping && (
               <div className="nexa-typing"><span /><span /><span /></div>
             )}
+            {pendingAction && (
+              <div className="nexa-bubble nexa-bubble--assistant">
+                {locale === "de" ? `"${pendingAction.name}" ausführen?` : `Go ahead with "${pendingAction.name}"?`}
+                <div className="nexa-quickactions" style={{ padding: "8px 0 0" }}>
+                  <button className="nexa-chip" onClick={() => doRunAction(pendingAction)}>{locale === "de" ? "Ja" : "Yes"}</button>
+                  <button className="nexa-chip" onClick={() => setPendingAction(null)}>{locale === "de" ? "Abbrechen" : "Cancel"}</button>
+                </div>
+              </div>
+            )}
           </div>
 
           {suggested.length > 0 && messages.length <= 1 && (
             <div className="nexa-quickactions">
               {suggested.map((q) => (
                 <button key={q} className="nexa-chip" onClick={() => send(q)}>{q}</button>
+              ))}
+            </div>
+          )}
+
+          {actions.length > 0 && (
+            <div className="nexa-quickactions">
+              {actions.map((a) => (
+                <button key={a.id} className="nexa-chip" onClick={() => runAction(a)}>{a.name}</button>
               ))}
             </div>
           )}

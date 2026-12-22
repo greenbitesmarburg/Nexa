@@ -31,21 +31,70 @@ export const DEFAULT_RESPONSE_CONFIG: ResponseConfig = {
  * Falls back to localStorage when no Supabase project is configured, so the
  * widget and admin dashboard both run standalone for local development/demo.
  */
+export interface NexaStoreConfig extends Pick<NexaConfig, "tenantId" | "supabaseUrl" | "supabaseAnonKey"> {
+  /** Per-tenant widget key (see supabase/migrations/0002_tenant_auth.sql). When
+   * set together with authEndpoint, the store exchanges it for a short-lived,
+   * tenant-scoped JWT instead of using the bare anon key — required once
+   * migration 0002's RLS policies are applied, since those reject requests
+   * with no `tenant_id` claim. */
+  widgetKey?: string;
+  /** URL of the deployed nexa-auth edge function. Defaults to
+   * `${supabaseUrl}/functions/v1/nexa-auth` when omitted. */
+  authEndpoint?: string;
+}
+
 export class NexaStore {
-  private supabase: SupabaseClient | null = null;
+  private config: NexaStoreConfig;
   private tenantId: string;
   private localPrefix: string;
+  private clientPromise: Promise<SupabaseClient | null> | null = null;
 
-  constructor(config: Pick<NexaConfig, "tenantId" | "supabaseUrl" | "supabaseAnonKey">) {
+  constructor(config: NexaStoreConfig) {
+    this.config = config;
     this.tenantId = config.tenantId;
     this.localPrefix = `nexa:${config.tenantId}:`;
-    if (config.supabaseUrl && config.supabaseAnonKey) {
-      this.supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
-    }
   }
 
   get isRemote() {
-    return this.supabase !== null;
+    return !!(this.config.supabaseUrl && this.config.supabaseAnonKey);
+  }
+
+  /** Lazily builds (and caches) the Supabase client, authenticating via
+   * nexa-auth first when a widgetKey is configured. Falls back to a bare
+   * anon-key client — with just a console warning — when no widgetKey is
+   * set, so Phase 1 deployments that haven't applied migration 0002 (or
+   * intentionally kept open policies) keep working unchanged. */
+  private async getClient(): Promise<SupabaseClient | null> {
+    const { supabaseUrl, supabaseAnonKey, widgetKey } = this.config;
+    if (!supabaseUrl || !supabaseAnonKey) return null;
+    if (!this.clientPromise) {
+      this.clientPromise = (async () => {
+        if (!widgetKey) {
+          if (typeof console !== "undefined") {
+            console.warn(
+              "[NEXA] No widgetKey configured — using the bare anon key. " +
+                "If migration 0002_tenant_auth.sql is applied, queries will return no rows. " +
+                "See IMPLEMENTATION.md > 'Tenant auth (Phase 2)'."
+            );
+          }
+          return createClient(supabaseUrl, supabaseAnonKey);
+        }
+        const authEndpoint = this.config.authEndpoint ?? `${supabaseUrl}/functions/v1/nexa-auth`;
+        const res = await fetch(authEndpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tenantId: this.tenantId, widgetKey }),
+        });
+        if (!res.ok) {
+          throw new Error(`NEXA tenant auth failed (${res.status}): ${await res.text()}`);
+        }
+        const { token } = await res.json();
+        return createClient(supabaseUrl, supabaseAnonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+      })();
+    }
+    return this.clientPromise;
   }
 
   private localGet<T>(key: string, fallback: T): T {
@@ -60,8 +109,9 @@ export class NexaStore {
   }
 
   async listKnowledge(): Promise<KnowledgeItem[]> {
-    if (this.supabase) {
-      const { data, error } = await this.supabase
+    const client = await this.getClient();
+    if (client) {
+      const { data, error } = await client
         .from("nexa_knowledge_items")
         .select("*")
         .eq("tenant_id", this.tenantId)
@@ -73,9 +123,10 @@ export class NexaStore {
   }
 
   async upsertKnowledge(items: KnowledgeItem[]): Promise<void> {
-    if (this.supabase) {
+    const client = await this.getClient();
+    if (client) {
       const rows = items.map(toRowKnowledge);
-      const { error } = await this.supabase.from("nexa_knowledge_items").upsert(rows);
+      const { error } = await client.from("nexa_knowledge_items").upsert(rows);
       if (error) throw error;
       return;
     }
@@ -86,8 +137,9 @@ export class NexaStore {
   }
 
   async deleteKnowledge(id: string): Promise<void> {
-    if (this.supabase) {
-      const { error } = await this.supabase.from("nexa_knowledge_items").delete().eq("id", id).eq("tenant_id", this.tenantId);
+    const client = await this.getClient();
+    if (client) {
+      const { error } = await client.from("nexa_knowledge_items").delete().eq("id", id).eq("tenant_id", this.tenantId);
       if (error) throw error;
       return;
     }
@@ -96,17 +148,39 @@ export class NexaStore {
   }
 
   async listRules(): Promise<BehaviourRule[]> {
-    if (this.supabase) {
-      const { data, error } = await this.supabase.from("nexa_behaviour_rules").select("*").eq("tenant_id", this.tenantId);
+    const client = await this.getClient();
+    if (client) {
+      const { data, error } = await client.from("nexa_behaviour_rules").select("*").eq("tenant_id", this.tenantId);
       if (error) throw error;
-      return (data ?? []) as BehaviourRule[];
+      return (data ?? []).map(
+        (r: any): BehaviourRule => ({
+          id: r.id,
+          tenantId: r.tenant_id,
+          name: r.name,
+          trigger: r.trigger,
+          responseText: r.response_text ?? undefined,
+          animation: r.animation,
+          actionId: r.action_id ?? undefined,
+          enabled: r.enabled,
+        })
+      );
     }
     return this.localGet<BehaviourRule[]>("rules", []);
   }
 
   async upsertRule(rule: BehaviourRule): Promise<void> {
-    if (this.supabase) {
-      const { error } = await this.supabase.from("nexa_behaviour_rules").upsert({ ...rule, tenant_id: this.tenantId });
+    const client = await this.getClient();
+    if (client) {
+      const { error } = await client.from("nexa_behaviour_rules").upsert({
+        id: rule.id,
+        tenant_id: this.tenantId,
+        name: rule.name,
+        trigger: rule.trigger,
+        response_text: rule.responseText,
+        animation: rule.animation,
+        action_id: rule.actionId,
+        enabled: rule.enabled,
+      });
       if (error) throw error;
       return;
     }
@@ -117,17 +191,48 @@ export class NexaStore {
   }
 
   async listActions(): Promise<ActionDefinition[]> {
-    if (this.supabase) {
-      const { data, error } = await this.supabase.from("nexa_actions").select("*").eq("tenant_id", this.tenantId);
+    const client = await this.getClient();
+    if (client) {
+      const { data, error } = await client.from("nexa_actions").select("*").eq("tenant_id", this.tenantId);
       if (error) throw error;
-      return (data ?? []) as ActionDefinition[];
+      return (data ?? []).map(
+        (r: any): ActionDefinition => ({
+          id: r.id,
+          tenantId: r.tenant_id,
+          name: r.name,
+          kind: r.kind,
+          requiresConfirmation: r.requires_confirmation,
+          config: r.config ?? {},
+        })
+      );
     }
     return this.localGet<ActionDefinition[]>("actions", []);
   }
 
+  async upsertAction(action: ActionDefinition): Promise<void> {
+    const client = await this.getClient();
+    if (client) {
+      const { error } = await client.from("nexa_actions").upsert({
+        id: action.id,
+        tenant_id: this.tenantId,
+        name: action.name,
+        kind: action.kind,
+        requires_confirmation: action.requiresConfirmation,
+        config: action.config,
+      });
+      if (error) throw error;
+      return;
+    }
+    const existing = this.localGet<ActionDefinition[]>("actions", []);
+    const byId = new Map(existing.map((a) => [a.id, a]));
+    byId.set(action.id, action);
+    this.localSet("actions", Array.from(byId.values()));
+  }
+
   async getResponseConfig(): Promise<ResponseConfig> {
-    if (this.supabase) {
-      const { data, error } = await this.supabase
+    const client = await this.getClient();
+    if (client) {
+      const { data, error } = await client
         .from("nexa_response_config")
         .select("config")
         .eq("tenant_id", this.tenantId)
@@ -139,8 +244,9 @@ export class NexaStore {
   }
 
   async setResponseConfig(config: ResponseConfig): Promise<void> {
-    if (this.supabase) {
-      const { error } = await this.supabase.from("nexa_response_config").upsert({ tenant_id: this.tenantId, config });
+    const client = await this.getClient();
+    if (client) {
+      const { error } = await client.from("nexa_response_config").upsert({ tenant_id: this.tenantId, config });
       if (error) throw error;
       return;
     }
@@ -148,8 +254,9 @@ export class NexaStore {
   }
 
   async logConversationTurn(sessionId: string, role: "user" | "assistant", text: string, meta?: Record<string, unknown>): Promise<void> {
-    if (this.supabase) {
-      const { error } = await this.supabase.from("nexa_conversation_messages").insert({
+    const client = await this.getClient();
+    if (client) {
+      const { error } = await client.from("nexa_conversation_messages").insert({
         tenant_id: this.tenantId,
         session_id: sessionId,
         role,

@@ -2,6 +2,46 @@
 
 All notable changes to NEXA are recorded here, newest first.
 
+## [0.2.0] — 2026-12-22 — Phase 2 slice + Phase 1 hardening
+
+### Added
+- Tenant auth: `nexa-auth` edge function + `nexa_tenants` table, exchanging
+  a per-tenant widget key for a short-lived JWT; RLS policies now check its
+  `tenant_id` claim instead of being open to any anon key (migration
+  0002_tenant_auth.sql). **Breaking** for an existing 0001-only deployment —
+  see that migration's "Creating a tenant" section.
+- `IntelligenceRouter` (Mode B/C routing to a host-configured backend
+  endpoint, with safe fallback to the local engine).
+- Event-triggered behaviour rules (`{kind:"event", eventName}`) +
+  `fireEvent`/`fireNexaEvent` public API.
+- Action Builder admin page + `navigate`/`link`/`webhook` action execution,
+  with a confirm/cancel step in the widget for actions that require it.
+- Lightweight conversation-context heuristic for short follow-up questions.
+
+### Fixed
+- Mobile full-screen chat layout: the CSS rule existed but nothing ever
+  applied its class — widget never actually went full-screen on a phone.
+  Found via a live mobile-viewport browser test; fixed by making the
+  existing media query apply directly instead of needing a toggled class.
+- `nexa_current_tenant()` raised a Postgres error on a missing or malformed
+  JWT claim instead of failing safe to "no tenant". Found while verifying
+  tenant isolation against a real local Postgres instance; fixed and
+  re-verified (no claim / malformed claim / empty claim all now return zero
+  rows with no error).
+- `NexaStore.listRules`/`upsertRule` and `listActions` sent/read camelCase
+  field names against snake_case Supabase columns (e.g. `tenantId` instead
+  of `tenant_id`, `requiresConfirmation` instead of `requires_confirmation`)
+  — would have failed silently or errored against a real Supabase project
+  despite working in local/demo mode. Fixed with explicit row mappers,
+  matching the pattern already used for knowledge items.
+
+### Verified this session (see IMPLEMENTATION.md "Testing performed")
+Real-browser interaction testing (desktop + mobile), all 10 characters
+rendering distinctly, the full knowledge admin flow end to end, and the
+new Phase 2 event/action/confirmation flows — all via headless Chromium,
+not just typecheck/build. Tenant isolation verified against a real local
+Postgres instance with six targeted cross-tenant tests.
+
 ## [0.1.0] — 2026-12-22 — Phase 1: functional foundation
 
 Initial build. See `README.md` and `IMPLEMENTATION.md` for full scope.

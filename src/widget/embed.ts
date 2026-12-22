@@ -9,7 +9,7 @@
 // never blocks the host's own render.
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { Widget } from "./Widget";
+import { Widget, dispatchNexaEvent } from "./Widget";
 import type { NexaConfig } from "../core/types";
 // Bundled as raw text (see scripts/build-widget.mjs) and injected manually —
 // the IIFE build has no CSS loader to apply an import's side effect for us.
@@ -28,6 +28,10 @@ declare global {
     NexaWidget?: {
       init: (config: NexaConfig) => void;
       destroy: () => void;
+      /** Fires a host-triggered behaviour-rule event (order completed, booking
+       * confirmed, etc.) for the given tenant — see Behaviour Rules' "event"
+       * trigger kind. No-op if no rule is configured for that event name. */
+      fireEvent: (tenantId: string, eventName: string) => void;
     };
   }
 }
@@ -52,7 +56,7 @@ function destroy() {
   mountNode = null;
 }
 
-window.NexaWidget = { init, destroy };
+window.NexaWidget = { init, destroy, fireEvent: dispatchNexaEvent };
 
 // Auto-init from the <script> tag's data-* attributes, if present, so the
 // simplest possible integration needs zero JavaScript from the host.
@@ -71,6 +75,7 @@ function autoInit() {
     position: (el.dataset.position as NexaConfig["position"]) ?? "bottom-right",
     supabaseUrl: el.dataset.supabaseUrl,
     supabaseAnonKey: el.dataset.supabaseAnonKey,
+    widgetKey: el.dataset.widgetKey,
     intelligenceMode: "local",
   };
   init(config);

@@ -8,6 +8,7 @@ import { BehaviourRules } from "./pages/BehaviourRules";
 import { Playground } from "./pages/Playground";
 import { IntegrationCentre } from "./pages/IntegrationCentre";
 import { ConversationManagement } from "./pages/ConversationManagement";
+import { ActionBuilder } from "./pages/ActionBuilder";
 
 const TABS = [
   "Overview",
@@ -15,6 +16,7 @@ const TABS = [
   "Knowledge Centre",
   "Response Builder",
   "Behaviour Rules",
+  "Action Builder",
   "Conversations",
   "Playground",
   "Integration Centre",
@@ -35,6 +37,11 @@ export function AdminApp({ tenantId }: { tenantId: string }) {
         tenantId,
         supabaseUrl: (import.meta as any).env?.VITE_SUPABASE_URL,
         supabaseAnonKey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY,
+        // Admin dashboard uses the same per-tenant widget key as the widget
+        // itself for now — there is no separate elevated admin credential
+        // yet. Real role-based admin access (vs. the public widget's access)
+        // is Phase 3 scope; see IMPLEMENTATION.md.
+        widgetKey: (import.meta as any).env?.VITE_NEXA_WIDGET_KEY,
       }),
     [tenantId]
   );
@@ -55,6 +62,7 @@ export function AdminApp({ tenantId }: { tenantId: string }) {
         {tab === "Knowledge Centre" && <KnowledgeCentre store={store} tenantId={tenantId} />}
         {tab === "Response Builder" && <ResponseBuilder store={store} tenantId={tenantId} />}
         {tab === "Behaviour Rules" && <BehaviourRules store={store} tenantId={tenantId} />}
+        {tab === "Action Builder" && <ActionBuilder store={store} tenantId={tenantId} />}
         {tab === "Conversations" && <ConversationManagement store={store} />}
         {tab === "Playground" && <Playground store={store} tenantId={tenantId} />}
         {tab === "Integration Centre" && <IntegrationCentre tenantId={tenantId} />}

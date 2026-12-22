@@ -12,6 +12,7 @@ export function IntegrationCentre({ tenantId }: { tenantId: string }) {
   data-position="bottom-right"
   data-supabase-url="https://YOUR-PROJECT.supabase.co"
   data-supabase-anon-key="YOUR_ANON_KEY"
+  data-widget-key="YOUR_TENANT_WIDGET_KEY"
 ></script>`;
 
   const reactSnippet = `import { NexaAssistant } from "@topintech/nexa-widget/react";
@@ -30,6 +31,7 @@ export default function Layout({ children }) {
           position: "bottom-right",
           supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
           supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+          widgetKey: process.env.NEXT_PUBLIC_NEXA_WIDGET_KEY,
           intelligenceMode: "local",
         }}
       />

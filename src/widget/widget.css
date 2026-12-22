@@ -42,7 +42,10 @@
 @keyframes nexa-panel-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @media (max-width: 480px) {
-  .nexa-panel.nexa-panel--fullscreen { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; border-radius: 0; bottom: 0; right: 0; left: 0; }
+  /* Mobile always goes full-screen — there is no narrower "docked" variant to
+     fall back to, so this applies to .nexa-panel directly rather than a class
+     the component would otherwise need to toggle on resize. */
+  .nexa-panel { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; border-radius: 0; bottom: 0; right: 0; left: 0; }
 }
 
 .nexa-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--nexa-border); }

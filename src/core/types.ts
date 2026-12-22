@@ -96,6 +96,12 @@ export interface NexaConfig {
   reducedMotion?: "auto" | "always" | "never";
   supabaseUrl?: string;
   supabaseAnonKey?: string;
+  /** Per-tenant widget key for the nexa-auth edge function — see
+   * supabase/migrations/0002_tenant_auth.sql. Required once that migration's
+   * RLS policies are applied; omit only for a deployment intentionally kept
+   * on Phase 1's open policies. */
+  widgetKey?: string;
+  authEndpoint?: string;
   // Intelligence mode. "local" needs no external AI service and is the default.
   intelligenceMode?: "local" | "self-hosted" | "external";
   aiProvider?: {

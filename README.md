@@ -94,15 +94,20 @@ own knowledge base.
 ## What is NOT implemented yet (be accurate about this)
 
 - OCR, audio/video transcription, PDF/DOCX extraction, website crawling for
-  knowledge ingestion (Phase 1 supports manual entry, .txt, .md, .json, .csv).
-- Semantic/embedding-based retrieval (Phase 1 is keyword + fuzzy matching).
+  knowledge ingestion (supported: manual entry, .txt, .md, .json, .csv).
+- Semantic/embedding-based retrieval (Mode A is keyword + fuzzy matching,
+  with a lightweight heuristic for short follow-ups — see IMPLEMENTATION.md).
 - Voice input/output (UI has a mute toggle; no TTS/STT provider wired).
-- Self-hosted (Ollama) and external AI (Claude/OpenAI/Gemini) provider
-  adapters — the config shape exists (`intelligenceMode`), the adapters don't.
-- Action registry beyond navigate/link quick actions — cart, order-status,
-  appointment-booking integrations need per-client adapters (Phase 2/3).
-- Production-grade multi-tenant auth on Supabase RLS (current policies are
-  open and meant for single-tenant/demo use — see the migration's TODO).
+- Direct Ollama/Claude/OpenAI/Gemini calls — `IntelligenceRouter` can route
+  to a host-configured backend endpoint instead (Mode B/C), but that
+  endpoint is the host's own server, not something this repo calls directly.
+- `form`/`custom` actions — `navigate`, `link` and `webhook` are implemented.
 - Conversation analytics (satisfaction, completed actions) beyond raw logs.
+- Screen-reader/accessibility pass and load/performance testing.
+
+Tenant isolation (RLS) was tightened in migration 0002 and verified against
+a real Postgres instance — see IMPLEMENTATION.md "Phase 2 additions" for
+what changed and the one-time migration step this needs on an existing
+Supabase project.
 
 See `IMPLEMENTATION.md` for the phase-by-phase breakdown this maps to.

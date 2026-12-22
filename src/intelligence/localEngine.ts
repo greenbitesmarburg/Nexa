@@ -83,7 +83,17 @@ export class LocalIntelligenceEngine {
     this.fuse.setCollection(this.items);
   }
 
-  respond(rawQuery: string, locale: Locale = "en"): AssistantReply {
+  /** A rule with an "event" trigger, fired directly by the host app (order
+   * completed, booking confirmed, etc.) rather than by something the user
+   * typed — see Widget.tsx / embed.ts `fireEvent`. Returns null if no rule
+   * matches that event name. */
+  handleEvent(eventName: string): AssistantReply | null {
+    const rule = this.rules.find((r) => r.trigger.kind === "event" && r.trigger.eventName === eventName);
+    if (!rule) return null;
+    return { text: rule.responseText ?? "", animation: rule.animation, confidence: 1, sourceIds: [] };
+  }
+
+  respond(rawQuery: string, locale: Locale = "en", context: { lastQuestion?: string } = {}): AssistantReply {
     const query = normalise(rawQuery);
     const expanded = expandWithSynonyms(query, this.opts.synonyms);
 
@@ -140,6 +150,26 @@ export class LocalIntelligenceEngine {
         confidence,
         sourceIds: [item.id],
       };
+    }
+
+    // Lightweight conversation context: a short follow-up ("and on
+    // weekends?", "und am wochenende?") often only makes sense combined with
+    // the previous question. This is a heuristic retry, not real dialogue
+    // state tracking — it only fires when the query alone scored too low
+    // and is short enough to plausibly be a fragment.
+    const wordCount = query.split(" ").filter(Boolean).length;
+    if (context.lastQuestion && wordCount > 0 && wordCount <= 6) {
+      const combinedResults = this.fuse.search(normalise(`${context.lastQuestion} ${rawQuery}`));
+      const combinedBest = combinedResults[0];
+      const combinedConfidence = combinedBest ? Math.max(0, 1 - (combinedBest.score ?? 1)) : 0;
+      if (combinedBest && combinedConfidence >= this.opts.confidenceThreshold && combinedConfidence > confidence) {
+        return {
+          text: combinedBest.item.answer,
+          animation: isComplaint ? "empathy" : animationForReplyKind("answer"),
+          confidence: combinedConfidence,
+          sourceIds: [combinedBest.item.id],
+        };
+      }
     }
 
     return {

@@ -24,8 +24,10 @@ interface NexaConfig {
   reducedMotion?: "auto" | "always" | "never"; // default "auto" (follows OS)
   supabaseUrl?: string;
   supabaseAnonKey?: string;          // omit both to run on localStorage only
-  intelligenceMode?: "local" | "self-hosted" | "external"; // only "local" is implemented
+  intelligenceMode?: "local" | "self-hosted" | "external"; // "local" always works; the other two route through aiProvider.endpoint (see IntelligenceRouter)
   aiProvider?: { kind: "ollama" | "claude" | "openai" | "gemini" | "custom"; endpoint?: string; model?: string };
+  widgetKey?: string;      // per-tenant key, exchanged for a short-lived JWT via authEndpoint — required once migration 0002 is applied
+  authEndpoint?: string;   // default `${supabaseUrl}/functions/v1/nexa-auth`
 }
 ```
 
@@ -43,13 +45,16 @@ Programmatic control, if you need it instead of (or after) the auto-init:
 ```js
 window.NexaWidget.init({ tenantId: "acme", character: "emma", ... });
 window.NexaWidget.destroy();
+window.NexaWidget.fireEvent("acme", "order_completed"); // trigger an event-kind behaviour rule
 ```
 
 ## React entry (`src/widget/react.tsx`)
 
 ```tsx
 import { NexaAssistant, type NexaConfig } from "@topintech/nexa-widget/react";
+import { fireNexaEvent } from "@topintech/nexa-widget/react";
 <NexaAssistant config={config} />
+fireNexaEvent("acme", "order_completed");
 ```
 
 Unmount by removing the component — it cleans up its own `AnimationEngine`
@@ -74,23 +79,68 @@ const reply: AssistantReply = engine.respond("What are your opening hours?", "en
 `updateKnowledge(items)` swaps the indexed knowledge without re-creating the
 engine (used after an admin publishes changes).
 
+`handleEvent(eventName)` looks up a rule with `trigger: {kind:"event", eventName}`
+and returns its reply, or `null` if no such rule exists — this is what
+`fireEvent`/`fireNexaEvent` drives.
+
+`respond(query, locale, context?)`'s third argument accepts
+`{ lastQuestion?: string }`: when the query is short (≤6 words) and scores
+below the confidence threshold, it retries against `${lastQuestion} ${query}`
+and uses that result if it scores higher. This is a heuristic retry for
+follow-up questions, not real dialogue-state tracking.
+
+## `IntelligenceRouter` (`src/intelligence/router.ts`)
+
+Routes between the local engine (Mode A) and a host-configured backend
+(Mode B/C). It never calls Ollama/Claude/OpenAI/Gemini directly — that would
+require shipping a provider API key to the browser. Point `aiProvider.endpoint`
+at your own backend, which holds the key and proxies the call.
+
+```ts
+const router = new IntelligenceRouter(localEngine, config.aiProvider, config.intelligenceMode);
+const reply = await router.respond(query, locale, { lastQuestion });
+// POSTs { message, locale, context, provider } to aiProvider.endpoint with an 8s timeout;
+// falls back to the local engine (with a console.warn) on any failure or malformed response.
+```
+
+## `executeAction` (`src/intelligence/actions.ts`)
+
+```ts
+const result: ActionResult = await executeAction(action, payload);
+// navigate → window.location.assign; link → window.open(..., "_blank", "noopener,noreferrer")
+// webhook → POST { actionId, tenantId, payload } to action.config.url, returns { ok, message, data }
+// form / custom → { ok: false, message: '... needs a per-client adapter that is not implemented yet.' }
+```
+
+The widget shows a confirm/cancel bubble before calling this when
+`action.requiresConfirmation` is true.
+
 ## `NexaStore` (`src/intelligence/store.ts`)
 
 Tenant-scoped persistence, Supabase or localStorage depending on whether
-`supabaseUrl`/`supabaseAnonKey` were supplied to its constructor.
+`supabaseUrl`/`supabaseAnonKey` were supplied to its constructor. Supabase
+columns are snake_case; the store maps them to/from the camelCase types below.
 
 ```ts
-const store = new NexaStore({ tenantId, supabaseUrl, supabaseAnonKey });
+const store = new NexaStore({ tenantId, supabaseUrl, supabaseAnonKey, widgetKey, authEndpoint });
 await store.listKnowledge();
 await store.upsertKnowledge([item]);
 await store.deleteKnowledge(id);
 await store.listRules();
-await store.upsertRule(rule);
+await store.upsertRule(rule);       // rule.trigger: {kind:"intent"|"keyword"|"event", ...}
 await store.listActions();
+await store.upsertAction(action);
 await store.getResponseConfig();
 await store.setResponseConfig(config);
 await store.logConversationTurn(sessionId, "user" | "assistant", text, meta?);
 ```
+
+With `widgetKey` set, the store's first Supabase call POSTs
+`{tenantId, widgetKey}` to `authEndpoint` and uses the returned JWT for every
+subsequent request, so RLS's `nexa_current_tenant()` check passes. Without a
+`widgetKey`, it falls back to a bare anon-key client and logs a warning —
+only usable before migration 0002 is applied, since that migration removes
+the open `using (true)` policies.
 
 ## Knowledge parsers (`src/intelligence/knowledge.ts`)
 

@@ -138,13 +138,70 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   in uploaded files.
 - No AI provider keys are ever placed in client-side config.
 
+## Phase 2 additions
+
+- **Tenant auth / real RLS** (`supabase/migrations/0002_tenant_auth.sql`,
+  `supabase/functions/nexa-auth/index.ts`): Phase 1's RLS policies were open
+  (`using (true)`) — fine for one tenant or a demo, not real multi-tenant
+  isolation. 0002 adds a `nexa_tenants` table (per-tenant widget key, stored
+  hashed) and replaces the open policies with ones keyed off a `tenant_id`
+  JWT claim. The widget/admin exchange a tenant's widget key for a
+  short-lived (30 min) signed JWT via the `nexa-auth` edge function before
+  querying — a leaked widget key now exposes only that one tenant's data,
+  not every tenant's. **This is a breaking change** for anyone already on
+  migration 0001 with the open policies: apply 0002, deploy the edge
+  function, create each tenant's row, and add `widgetKey` to its config —
+  see that migration's "Creating a tenant" comment. Verified directly
+  against a local Postgres instance (not just read, reasoned about):
+  cross-tenant select/insert/update/delete all correctly blocked or
+  no-op'd, same-tenant access unaffected, and a missing/malformed JWT claim
+  fails safe (no rows) instead of raising an error.
+- **Mode B/C routing** (`src/intelligence/router.ts`): `IntelligenceRouter`
+  picks local vs. a host-configured provider endpoint. It does NOT call
+  Ollama/Claude/OpenAI/Gemini directly — a browser bundle must never hold a
+  provider key. `aiProvider.endpoint` points at the HOST's own backend,
+  which talks to the provider and returns a plain AssistantReply-shaped
+  JSON body; on any failure or malformed response, the router falls back to
+  the local engine rather than breaking the conversation.
+- **Event-triggered behaviour rules**: a `BehaviourRule` can now have an
+  `{ kind: "event", eventName }` trigger instead of a keyword, fired by the
+  host app — `window.NexaWidget.fireEvent(tenantId, "order_completed")`
+  (single-script) or `fireNexaEvent(tenantId, eventName)` (React) — for the
+  brief's "successful order → celebration" kind of behaviour that isn't
+  triggered by something the user typed. Configured in the admin's
+  Behaviour Rules tab.
+- **Action Builder + action execution** (`src/intelligence/actions.ts`,
+  admin's Action Builder tab): `navigate`, `link` and `webhook` actions are
+  implemented; `webhook` POSTs to a host URL. `form`/`custom` are accepted
+  in the UI but return a clear "not implemented" result rather than
+  pretending to succeed. Actions with `requiresConfirmation` show a
+  Yes/Cancel prompt in the widget before running — verified live (see
+  below): Cancel does nothing, Yes runs the action.
+- **Lightweight conversation context**: a short follow-up message that
+  scores too low alone is retried combined with the previous question
+  before falling back — a heuristic, not real dialogue-state tracking or
+  semantic retrieval (neither is implemented; true semantic/embedding
+  search would need a model, and no model host is in this environment's
+  network allowlist).
+
 ## Testing performed this session
 
-- `tsc --noEmit` — passes, no type errors.
-- `npm run build` (esbuild widget + Vite admin) — both build clean.
+- `tsc --noEmit` — passes, no type errors, after every change.
+- `npm run build` (esbuild widget + Vite admin) — builds clean, after every change.
 - `node --check` on both output bundles — valid JavaScript syntax.
-- Not yet done: a real-browser interaction test of the widget (open the chat,
-  send a message, watch the character animate) and a screen-reader pass.
-  Low risk for a from-scratch Phase 1 build but should happen before this is
-  pointed at real traffic — flagging per the project's risk-based testing
-  rule rather than claiming it works unverified.
+- **Real-browser interaction testing** (headless Chromium, both a nested
+  emulator and a direct `chromium.launch()`): widget open/close on desktop
+  and a 390×844 mobile viewport (found and fixed a real bug: the mobile
+  full-screen CSS was never actually triggered — fixed); a question
+  answered from approved knowledge; a question correctly escalated as
+  unanswerable; all 10 characters rendering distinctly in `idle` and
+  `celebrating` states; the full admin flow (add knowledge → approve →
+  Playground gives a confident, cited answer for the matching question,
+  and safely escalates for a loose paraphrase or an unrelated question);
+  Phase 2's event-triggered rule, the action confirm/cancel/run flow, and
+  that knowledge answering still works alongside both.
+- **Tenant isolation**: verified against a real local Postgres instance
+  (not simulated) — see "Phase 2 additions" above.
+- Not yet done: a screen-reader/accessibility pass, and load/performance
+  testing. Low risk for this stage but should happen before this is pointed
+  at real production traffic.
