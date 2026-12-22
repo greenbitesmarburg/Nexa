@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NEXA — minimal single-script integration demo</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 640px; margin: 80px auto; padding: 0 20px; color: #16181D; }
+    h1 { font-size: 22px; }
+  </style>
+</head>
+<body>
+  <h1>Acme Retail — demo page</h1>
+  <p>This page represents an existing website. NEXA is added with one script tag at the bottom, with zero
+     other changes to this page's markup, styling or scripts.</p>
+  <p>Click the floating character in the bottom-right corner.</p>
+
+  <!-- Minimal integration: one script tag with data-* configuration. -->
+  <script src="../dist/nexa-widget.js"
+    data-tenant="demo"
+    data-character="emma"
+    data-name="Emma"
+    data-theme="light"
+    data-position="bottom-right"
+    data-brand-color="#E8637A"
+    data-languages="en,de"
+    data-default-language="en"
+  ></script>
+</body>
+</html>

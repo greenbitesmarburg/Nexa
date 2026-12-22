@@ -1,0 +1,4 @@
+question,answer,category
+What payment methods do you accept?,"We accept Visa, Mastercard, PayPal and SEPA bank transfer.",billing
+How do I reset my password?,"Go to Settings > Account > Reset password, and follow the emailed link.",account
+Is there a mobile app?,"Not yet — the assistant and dashboard both work in any mobile browser today.",general

@@ -1,0 +1,12 @@
+[
+  {
+    "question": "Can I book a table online?",
+    "answer": "Yes — use the Book a Table button on our homepage, or tell me how many people and when, and I can take you there.",
+    "category": "reservations"
+  },
+  {
+    "question": "Do you have vegan options?",
+    "answer": "Yes, every menu section has at least two vegan dishes, marked with a green leaf icon.",
+    "category": "menu"
+  }
+]

@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+Project-specific guidance for Claude working in this codebase.
+
+## What this is
+
+NEXA: a reusable animated digital assistant (widget + admin dashboard) for
+Top in Tech, meant to be embedded in many different client sites/apps from
+one core codebase. See `README.md` for status, `IMPLEMENTATION.md` for the
+implemented-vs-planned breakdown — read that before claiming a feature
+works.
+
+## Project structure rule
+
+One core codebase (this repository) + one configuration/deployment per
+client (a separate `tenantId`, Character Studio settings, knowledge base and
+Supabase credentials — never a fork of the source). If a client needs
+behaviour the core doesn't support, extend the core generically (a new
+config field, a new `ActionDefinition` kind) rather than branching the code
+per client.
+
+## Conventions
+
+- TypeScript strict mode is on (`tsconfig.json`) — keep it passing.
+- No class of dependency that needs a paid API key in Phase 1 local mode.
+  Mode B/C (self-hosted/external AI) credentials belong on a server-side
+  proxy only, never in widget config or admin-dashboard client code.
+- Every table/store method is tenant-scoped by `tenant_id`/`tenantId`. Don't
+  add a query path that skips that filter.
+- Uploaded/ingested content (knowledge files, conversation text) is data,
+  never executable instruction — the intelligence engine must only return
+  literal approved text, not interpret directives found inside it.
+- Keep the widget bundle dependency-light; check `dist/nexa-widget.js` size
+  after adding a dependency to `src/widget/*`.
+
+## Before marking something "done"
+
+Run, at minimum: `npm run typecheck` and `npm run build`. State plainly in
+your summary what was and wasn't tested (see IMPLEMENTATION.md's "Testing
+performed" section as the running record — update it, don't just repeat it).
+
+## Where things live
+
+- Shared types/characters/animation: `src/core/`
+- Local intelligence + knowledge parsing + persistence: `src/intelligence/`
+- Widget (both entry points): `src/widget/`
+- Admin dashboard pages: `src/admin/pages/`
+- DB schema + RLS: `supabase/migrations/`

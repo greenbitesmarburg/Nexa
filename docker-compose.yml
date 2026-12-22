@@ -1,0 +1,7 @@
+services:
+  nexa-admin:
+    build: .
+    ports:
+      - "8080:80"
+    # Admin dashboard: http://localhost:8080/
+    # Widget bundle:    http://localhost:8080/widget/nexa-widget.js
