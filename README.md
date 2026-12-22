@@ -113,11 +113,16 @@ own knowledge base.
     files (~5.6MB) so nothing is fetched from Tesseract.js's default CDN at
     runtime; the public-facing widget is unaffected. It transcribes visible
     text only; it does not understand what an image shows.
-- Audio/video transcription is not implemented. A free, local Whisper model
-  (the natural fit) would need its model weights downloaded from
-  huggingface.co, which this project's network access does not currently
-  allow — see IMPLEMENTATION.md for what was checked and what unblocking it
-  would take.
+- Audio/video transcription (`.mp3`/`.wav`/`.mp4`/`.mov`) runs a local
+  Whisper model (whisper-tiny, multilingual, quantized) entirely in the
+  browser via onnxruntime-web/WASM — no paid API, nothing leaves the
+  admin's tab. Admin-only, EN+DE, one reviewable item per file like
+  PDF/DOCX. Verified live (real speech in, correct words recognised). Its
+  model files are self-hosted, like OCR's, and are the biggest of the
+  optional downloads at ~58MB (vs ~5.6MB for OCR) — see IMPLEMENTATION.md
+  for the accuracy caveat (the tiny model trades size for accuracy; it can
+  mishear words even on clear speech) before relying on it for anything
+  high-stakes.
 - Deep-learning embedding-based retrieval. Mode A now blends Fuse fuzzy
   matching with a local lexical-semantic layer (IDF-weighted bag-of-words
   cosine similarity, bilingual EN/DE stopwords) that catches paraphrases

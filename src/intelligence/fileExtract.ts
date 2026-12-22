@@ -82,6 +82,71 @@ export async function extractImageOcrText(file: File, locale: "en" | "de" = "en"
   }
 }
 
+/**
+ * Decodes an audio or video file's audio track to mono 16kHz PCM, the input
+ * format Whisper expects. The browser's own Web Audio API does the
+ * decoding, which is why this works for common video containers too (an
+ * mp4/mov's audio track), not just audio files — decodeAudioData decodes
+ * whatever codec the browser itself supports, same as `<video>`/`<audio>`.
+ */
+async function decodeToMono16kPcm(file: File): Promise<Float32Array> {
+  const buffer = await file.arrayBuffer();
+  const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+  const probeCtx = new AudioContextCtor();
+  let decoded: AudioBuffer;
+  try {
+    decoded = await probeCtx.decodeAudioData(buffer);
+  } catch {
+    throw new Error("Could not decode this file's audio — the format or codec may not be supported by this browser.");
+  } finally {
+    probeCtx.close();
+  }
+  const targetRate = 16000;
+  const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+  source.connect(offline.destination);
+  source.start();
+  const rendered = await offline.startRendering();
+  return rendered.getChannelData(0);
+}
+
+/**
+ * Audio/video transcription via a local Whisper model (whisper-tiny,
+ * multilingual, quantized), running entirely in the browser through
+ * onnxruntime-web (WASM) — no paid transcription API, nothing leaves the
+ * admin's own tab. Model weights (~44MB) and the ONNX Runtime WASM engine
+ * (~14MB) are bundled with the admin build and served from its own origin,
+ * same reasoning as the OCR module: Hugging Face's default CDN is outside
+ * this project's allowed hosts, and most production deployments wouldn't
+ * want a third-party model host on their CSP either. ~58MB is a real
+ * one-time cost for an admin who uses this — notably bigger than OCR's
+ * ~5.6MB because a speech model is simply larger than OCR trained data; a
+ * smaller distilled Whisper variant could reduce this if that trade-off
+ * matters more than accuracy.
+ */
+export async function extractAudioVideoText(file: File, locale: "en" | "de" = "en"): Promise<string> {
+  const { pipeline, env } = await import("@huggingface/transformers");
+  env.allowRemoteModels = false;
+  env.allowLocalModels = true;
+  env.localModelPath = "/";
+  (env.backends.onnx as any).wasm.wasmPaths = "/onnxruntime/";
+  (env.backends.onnx as any).wasm.numThreads = 1;
+
+  const audio = await decodeToMono16kPcm(file);
+  const transcriber = await pipeline("automatic-speech-recognition", "whisper-tiny", { dtype: "q8" });
+  const output = await transcriber(audio, {
+    language: locale === "de" ? "german" : "english",
+    task: "transcribe",
+  });
+  const result = Array.isArray(output) ? output[0] : output;
+  const text = (result && "text" in result ? (result as any).text : "").trim();
+  if (!text) {
+    throw new Error("No speech recognised in this file.");
+  }
+  return text;
+}
+
 export async function extractDocxText(file: File): Promise<string> {
   // Vite resolves mammoth's package.json "browser" field automatically, so
   // this pulls in the browser-safe build (no Node fs/zlib) rather than the
@@ -102,7 +167,7 @@ export async function extractDocxText(file: File): Promise<string> {
  * (images needing OCR, audio/video needing transcription) rather than
  * silently producing nothing.
  */
-export async function extractTextFromFile(file: File, ocrLocale: "en" | "de" = "en"): Promise<string> {
+export async function extractTextFromFile(file: File, locale: "en" | "de" = "en"): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase();
   switch (ext) {
     case "txt":
@@ -118,15 +183,12 @@ export async function extractTextFromFile(file: File, ocrLocale: "en" | "de" = "
     case "png":
     case "jpg":
     case "jpeg":
-      return extractImageOcrText(file, ocrLocale);
+      return extractImageOcrText(file, locale);
     case "mp3":
     case "wav":
     case "mp4":
     case "mov":
-      throw new Error(
-        "Audio/video transcription is not implemented — there is no local, dependency-free speech-to-text " +
-          "model available in this environment, and a paid transcription API would need its own API key and cost."
-      );
+      return extractAudioVideoText(file, locale);
     default:
       throw new Error(`Unsupported file type: .${ext}`);
   }

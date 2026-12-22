@@ -10,7 +10,7 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
   const [q, setQ] = useState("");
   const [a, setA] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  const [ocrLocale, setOcrLocale] = useState<"en" | "de">("en");
+  const [extractLocale, setExtractLocale] = useState<"en" | "de">("en");
 
   async function refresh() {
     setItems(await store.listKnowledge());
@@ -30,13 +30,17 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
           const rows = await extractXlsxRows(file);
           parsed = parseXlsxRows(tenantId, rows, file.name);
         } else {
-          const text = await extractTextFromFile(file, ocrLocale);
+          const text = await extractTextFromFile(file, extractLocale);
           parsed =
             ext === "pdf" || ext === "docx"
               ? draftKnowledgeItemFromDocument(tenantId, file.name, text, ext)
               : ext === "png" || ext === "jpg" || ext === "jpeg"
                 ? draftKnowledgeItemFromDocument(tenantId, file.name, text, "image-ocr")
-                : parseKnowledgeFile(tenantId, file.name, text);
+                : ext === "mp3" || ext === "wav"
+                  ? draftKnowledgeItemFromDocument(tenantId, file.name, text, "audio-transcript")
+                  : ext === "mp4" || ext === "mov"
+                    ? draftKnowledgeItemFromDocument(tenantId, file.name, text, "video-transcript")
+                    : parseKnowledgeFile(tenantId, file.name, text);
         }
         await store.upsertKnowledge(parsed);
       } catch (e: any) {
@@ -99,18 +103,27 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
         style={{ borderStyle: "dashed", textAlign: "center", cursor: "pointer" }}
         onClick={() => fileRef.current?.click()}
       >
-        <div>Drag &amp; drop .txt, .md, .json, .csv, .xlsx, .pdf, .docx, .png or .jpg files here, or click to browse</div>
+        <div>
+          Drag &amp; drop .txt, .md, .json, .csv, .xlsx, .pdf, .docx, .png, .jpg, .mp3, .wav, .mp4 or .mov files
+          here, or click to browse
+        </div>
         <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
           .xlsx needs a "question" and "answer" column (first sheet, first row), same convention as CSV — each
-          row becomes its own item. PDF, DOCX and image (OCR) text is extracted in your browser and lands as
-          one item per file for you to split or edit below — automatically re-splitting a document into
-          separate Q&amp;A pairs isn't reliable, so this doesn't pretend to. OCR reads the text in an image; it
-          does not understand what the image shows. Audio/video transcription isn't implemented — see
-          IMPLEMENTATION.md for why.
+          row becomes its own item. PDF, DOCX, image (OCR) and audio/video (speech-to-text) all run their
+          extraction in your browser and land as one item per file for you to split or edit below —
+          automatically re-splitting into separate Q&amp;A pairs isn't reliable, so this doesn't pretend to. OCR
+          reads the text in an image; it does not understand what the image shows. Audio/video transcription
+          (a local Whisper model) writes down the words spoken; it does not understand tone, speakers or
+          meaning beyond the text. The first use of either downloads its model files (~5.6MB for OCR, ~58MB
+          for speech-to-text) — a one-time cost per browser, not something that reaches the public widget.
         </div>
         <div className="form-field" style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
-          <label>OCR language (for image uploads)</label>
-          <select className="admin-input" value={ocrLocale} onChange={(e) => setOcrLocale(e.target.value as "en" | "de")}>
+          <label>Language (for image OCR and audio/video transcription)</label>
+          <select
+            className="admin-input"
+            value={extractLocale}
+            onChange={(e) => setExtractLocale(e.target.value as "en" | "de")}
+          >
             <option value="en">English</option>
             <option value="de">Deutsch</option>
           </select>
@@ -120,7 +133,7 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
           type="file"
           multiple
           hidden
-          accept=".txt,.md,.json,.csv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg"
+          accept=".txt,.md,.json,.csv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg,.mp3,.wav,.mp4,.mov"
           onChange={(e) => handleFiles(e.target.files)}
         />
       </div>

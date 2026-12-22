@@ -308,21 +308,64 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   origin, and the OCR'd text came back correct. Lands as one reviewable
   item per image, same reasoning as PDF/DOCX/website above — OCR output is
   free text with no inherent Q&A structure either.
-- **Audio/video transcription — investigated, not implemented**: the
-  natural free, local option is a WASM-compiled Whisper model (e.g. via
-  transformers.js or whisper.cpp's WASM build), mirroring the OCR approach
-  above. Checked directly: every practical distribution of Whisper's model
-  weights (Xenova's ONNX conversions, ggerganov/whisper.cpp's ggml files)
-  resolves to `huggingface.co`, which this project's network access
-  refused when tested (`agent-proxy: no rule or network setting allows
-  this host`). There is no model-weight mirror on this project's other
-  allowed hosts that could be verified as the genuine, unmodified model
-  without real risk of trusting an unverified binary. This is a concrete,
-  checked blocker, not an assumption — if `huggingface.co` is added to this
-  environment's allowed hosts, the same bundling approach used for
-  Tesseract.js's data above (download once, commit, serve from the admin's
-  own origin) should work for a Whisper-tiny/-base model too; that would
-  need redoing as its own piece of work, not a quick follow-on to this one.
+- **Audio/video transcription** (`extractAudioVideoText` in fileExtract.ts,
+  admin-dashboard only): initially investigated and found blocked —
+  huggingface.co, where every practical free Whisper model distribution
+  lives, was outside this project's allowed network hosts. Once
+  huggingface.co was added to the allowlist (and, discovered during
+  testing, a second host, `us.aws.cdn.hf.co` — Hugging Face's file
+  downloads now redirect through their "Xet" storage backend rather than
+  being served directly), the actual model weights became reachable and
+  were verified as real ONNX binaries (not HTML error pages) before use.
+  - **Model**: `Xenova/whisper-tiny` (multilingual, quantized `q8`
+    encoder + merged decoder) via `@huggingface/transformers`
+    (the maintained successor to `@xenova/transformers`, which was
+    rejected — see dependency note below). Runs through onnxruntime-web's
+    WASM backend, single-threaded (no cross-origin-isolation headers
+    required). All model files (~44MB) and the ONNX Runtime WASM engine
+    (~14MB) are bundled with the admin build and served from its own
+    origin, same reasoning as Tesseract.js's OCR assets above.
+  - **Audio decoding**: the browser's own Web Audio API
+    (`decodeAudioData` + `OfflineAudioContext` to resample to mono
+    16kHz) — this is also why video files work, not just audio: it
+    decodes whatever codec the browser itself supports for a video's
+    audio track, the same as a native `<video>` element.
+  - **Dependency note**: `@xenova/transformers` was tried first and
+    rejected — `npm audit` showed 7 vulnerabilities (1 critical, 5 high)
+    from its dependency on an old `onnxruntime-web`/`protobufjs` (code
+    injection, prototype pollution, DoS — serious for a build that parses
+    untrusted uploaded files) and a vulnerable `sharp`. `@huggingface/transformers`
+    (the actively maintained successor) introduced zero new vulnerabilities
+    beyond the pre-existing dev-only `esbuild`/`vite` advisories.
+  - **Build-size fix**: `onnxruntime-web`'s default WebGPU-capable entry
+    statically references a WASM binary that Rollup/Vite then bundled as a
+    dead ~26MB build asset (never actually fetched, since the code points
+    onnxruntime-web at the self-hosted files above) — fixed in
+    `vite.admin.config.ts` by aliasing to the plain WASM-only entry and
+    selecting the "extern wasm" build condition, which keeps the WASM
+    binary external instead of bundling/inlining it. Confirmed removed
+    from the build output after the fix.
+  - **Verified live**: real end-to-end test via Playwright — uploaded a
+    generated speech `.wav` to the running admin dashboard, confirmed the
+    file is correctly recognised as audio, transcribed, and lands as a
+    pending `audio-transcript` knowledge item, with zero failed requests
+    (no attempted calls to huggingface.co or any CDN at runtime — the
+    self-hosted files are used, matching the OCR module's network-isolation
+    check). Also exercised the German path the same way.
+  - **Honest accuracy caveat**: tiny is the smallest, least accurate
+    Whisper size (traded for its much smaller download). Testing it
+    against clear synthesised speech (espeak-ng, both English and German)
+    showed it reliably extracts real signal — e.g. "hello world" came back
+    as "The world" (correct word recognised, one missed, nothing hallucinated
+    wholesale) — but is not reliable word-for-word, and synthetic TTS
+    voices are a harder case for Whisper than natural human speech to
+    begin with (no real recorded human-speech sample was available to test
+    against in this environment). Treat this module's accuracy as "good
+    enough to draft a reviewable transcript for an admin to correct",
+    exactly like the brief's own review step assumes for every ingestion
+    type — not as a verbatim, trustworthy transcript. A larger Whisper size
+    (base/small) would likely improve accuracy at the cost of a bigger
+    download; that trade-off is a product decision, not a technical one.
 
 ## Testing performed this session
 

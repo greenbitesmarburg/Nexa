@@ -14,11 +14,13 @@ All notable changes to NEXA are recorded here, newest first.
   locally rather than fetched from Tesseract.js's default CDN at runtime,
   which this project's network doesn't allow. Verified live with zero
   network requests leaving the page's own origin.
-- Investigated audio/video transcription (free local Whisper): every
-  practical model-weight distribution resolves to huggingface.co, which
-  this project's network access does not currently allow — not
-  implemented, and documented as a concrete checked blocker rather than an
-  assumption.
+- Audio/video transcription via a local Whisper model (whisper-tiny,
+  multilingual, quantized, onnxruntime-web/WASM), admin-dashboard only,
+  EN+DE. Needed huggingface.co (and its file-download host,
+  us.aws.cdn.hf.co) added to this project's allowed network hosts; model
+  files are then self-hosted the same way as OCR's. Verified live with
+  real generated speech. Accuracy is a known limitation of the tiny model
+  size — see IMPLEMENTATION.md.
 - Knowledge ingestion: PDF and DOCX text extraction (client-side, pdfjs-dist
   + mammoth) and website page ingestion (`supabase/functions/nexa-website-ingest`,
   server-side fetch to avoid CORS). Each lands as one reviewable item per

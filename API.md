@@ -189,8 +189,8 @@ extractTextFromFile(file: File): Promise<string> // dispatches by extension
 extractPdfText(file: File): Promise<string>      // pdfjs-dist; throws if no text layer (scanned PDF)
 extractDocxText(file: File): Promise<string>     // mammoth
 extractImageOcrText(file: File, locale?: "en" | "de"): Promise<string> // Tesseract.js, admin-only, all assets bundled locally
+extractAudioVideoText(file: File, locale?: "en" | "de"): Promise<string> // local Whisper (onnxruntime-web/WASM), admin-only, all assets bundled locally
 extractXlsxRows(file: File): Promise<unknown[][]> // read-excel-file; use parseXlsxRows (knowledge.ts) to turn into items
-// .mp3/.wav, .mp4/.mov still throw "not implemented, here's why" — see IMPLEMENTATION.md
 ```
 
 ## `AnimationEngine` (`src/core/animationEngine.ts`)

@@ -160,7 +160,12 @@ const MAX_DOCUMENT_ANSWER_CHARS = 4000;
  * one-line, duplicated-as-both-question-and-answer rows instead of paired
  * Q&A. One reviewable item per page avoids that.
  */
-export function draftKnowledgeItemFromDocument(tenantId: string, filename: string, text: string, sourceType: "pdf" | "docx" | "website" | "image-ocr"): KnowledgeItem[] {
+export function draftKnowledgeItemFromDocument(
+  tenantId: string,
+  filename: string,
+  text: string,
+  sourceType: "pdf" | "docx" | "website" | "image-ocr" | "audio-transcript" | "video-transcript"
+): KnowledgeItem[] {
   const trimmed = text.trim();
   const truncated = trimmed.length > MAX_DOCUMENT_ANSWER_CHARS;
   const answer = truncated
@@ -174,8 +179,9 @@ export function draftKnowledgeItemFromDocument(tenantId: string, filename: strin
  * Dispatches already-extracted text by original file extension to the right
  * parser. PDF/DOCX don't come through here — see
  * draftKnowledgeItemFromDocument above for why they're handled separately.
- * Image OCR and audio/video transcription are not implemented (see
- * fileExtract.ts for why) and never reach here either.
+ * Image OCR and audio/video transcription also don't come through here —
+ * they land via draftKnowledgeItemFromDocument too, same one-item reasoning
+ * (a transcript is free text with no reliable Q&A boundaries either).
  */
 export function parseKnowledgeFile(tenantId: string, filename: string, raw: string): KnowledgeItem[] {
   const ext = filename.split(".").pop()?.toLowerCase();
