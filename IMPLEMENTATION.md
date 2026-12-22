@@ -132,6 +132,35 @@ admin consoles, and the only option when the host site has no React/Next.js
 app of its own to install a component into (e.g. a plain static marketing
 site with no existing dashboard).
 
+**Sign-in inside the iframe, verified:** confirmed with a real two-origin
+test (separate localhost ports standing in for the host site and the
+hosted admin, Playwright driving an actual Chromium) that a cross-site
+iframe can both load and read/write `localStorage` from inside its own
+frame with no error — that's the mechanism Supabase's client uses to
+persist a session (`auth.storageKey: "nexa-admin-auth"`, set in
+`src/intelligence/store.ts` so it never collides with a host site's own
+Supabase session), so sign-in and staying signed in both work. Current
+browsers partition that storage per (top-level site, iframe origin) rather
+than blocking it, so the admin session is scoped to that one embedding —
+expected, not a bug.
+
+**Framing must be restricted to the client's own domain — this was NOT
+set anywhere and needed fixing.** Nothing previously stopped `dist-admin/`
+from being framed by *any* site, which is a real clickjacking risk on a
+page with a password field. `X-Frame-Options` doesn't support an
+allowlist in current browsers; the fix is a `Content-Security-Policy:
+frame-ancestors` response header, since a `<meta>` tag can't set
+`frame-ancestors` at all. Added `vercel.admin.json.example` at the repo
+root — copy it to `vercel.json` alongside the deployed `dist-admin/` build
+and fill in the real domain(s). Verified with the same two-origin test:
+identical page, same header, loads and signs in fine when framed from the
+allowed origin, and the browser outright blocks the frame (confirmed via
+the browser's own CSP violation message, not just "looks blank") when
+framed from any other origin. For a non-Vercel static host, set the same
+header however that host configures response headers (e.g. an Nginx
+`add_header Content-Security-Policy "frame-ancestors 'self'
+https://<client-domain>";`).
+
 ### Add NEXA to a new client project — the repeatable checklist
 1. Pick the client's `tenantId` (short, stable, lowercase slug).
 2. Supabase: either their own project (run `supabase/migrations/0001_init.sql`,
@@ -142,10 +171,16 @@ site with no existing dashboard).
    site) or `<NexaAssistant config={{...}} />` (React/Next.js) — see
    `README.md`.
 4. Admin tab in their own dashboard: if it's a React/Next.js app, `npm install`
-   the package and mount `<AdminApp tenantId supabase={...} />` for one shared
-   login (no bundler change needed — see above). Otherwise, build and host
-   `dist-admin/` for that tenant and add it as an iframe tab. (No dashboard of
-   their own yet? Just share the hosted `dist-admin/` URL directly.)
+   the package (pin to a commit SHA from the changelog below, e.g.
+   `npm install github:greenbitesmarburg/nexa#<sha>`) and mount
+   `<AdminApp tenantId supabase={...} />` for one shared login (no bundler
+   change needed — see above). Otherwise, build and host `dist-admin/` for
+   that tenant and add it as an iframe tab — **copy
+   `vercel.admin.json.example` to `vercel.json` (or the equivalent header
+   config for another static host) and fill in that client's real domain
+   first**, so the admin login page can't be framed by anyone else. (No
+   dashboard of their own yet? Just share the hosted `dist-admin/` URL
+   directly — no iframe, no framing risk, skip that header.)
 5. In Character Studio, set the character, greeting, languages and brand
    colour; in Knowledge Centre, add their first approved content before
    switching anything from demo/local mode to live Supabase.
@@ -477,6 +512,17 @@ Known limits:
     type — not as a verbatim, trustworthy transcript. A larger Whisper size
     (base/small) would likely improve accuracy at the cost of a bigger
     download; that trade-off is a product decision, not a technical one.
+
+## Changelog — version to commit, for pinning
+
+Client projects installing via git dependency should pin to a commit SHA
+(`npm install github:greenbitesmarburg/nexa#<sha>`), not `#main`, so an
+unrelated later change can't break their build.
+
+| `package.json` version | Commit  | What changed |
+|---|---|---|
+| 0.1.0 | `196d971` | First version of `AdminApp`/`NexaAssistant` as installable compiled components. React 18 only; `dist-lib` built via `prepare` at install time (later found unreliable); no Turbopack/onnxruntime fix. |
+| 0.2.0 | `43c8660` | React 19 support; fixed the Turbopack build failure caused by onnxruntime-web's dead code (audio/video transcription unavailable via the compiled admin component as a result — see "Embedding the admin dashboard"); `dist-lib` committed directly, no more `prepare`-at-install-time step; iframe framing restricted via `vercel.admin.json.example`. |
 
 ## Testing performed this session
 
