@@ -25,8 +25,8 @@ engine, and an admin dashboard — see this repo's `README.md` and
 
 **Add a new character**
 Follow `CHARACTERS.md` → "Adding an eleventh character": add a
-`CharacterDefinition` in `src/core/characters.ts`, and a new SVG branch in
-`src/core/CharacterSVG.tsx` only if no existing `style` fits.
+`CharacterDefinition` in `src/core/characters.ts` and an `Artwork` in
+`src/core/rig/`, then inspect rendered frames of every state.
 
 **Add a knowledge source**
 Phase 1 supports manual entry, `.txt`, `.md`, `.json`, `.csv` via

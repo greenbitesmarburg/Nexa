@@ -68,11 +68,13 @@ export function useSpeechOutput() {
   // accessibility and surprise-factor problem. The user opts in.
   const [muted, setMuted] = useState(true);
 
-  function speak(text: string, locale: Locale) {
+  function speak(text: string, locale: Locale, on: { start?: () => void; end?: () => void } = {}) {
     if (!supported || muted || !text) return;
     window.speechSynthesis.cancel(); // don't queue/overlap replies
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = speechLang(locale);
+    utterance.onstart = () => on.start?.();
+    utterance.onend = utterance.onerror = () => on.end?.();
     window.speechSynthesis.speak(utterance);
   }
 
