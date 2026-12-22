@@ -62,7 +62,7 @@ export function Widget({ config }: WidgetProps) {
   const [isTyping, setIsTyping] = useState(false);
   const [animState, setAnimState] = useState<AnimationState>("entering");
   const [pendingAction, setPendingAction] = useState<ActionDefinition | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<string | undefined>(undefined);
   const osReducedMotion = usePrefersReducedMotion();
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
@@ -141,9 +141,14 @@ export function Widget({ config }: WidgetProps) {
   // A new message (or the typing indicator appearing) can land below the
   // fold once an action-chip row or pending-confirmation bubble has pushed
   // the message list past one screen — scroll it into view so a reply
-  // never sits hidden above the fold.
+  // never sits hidden above the fold. Set scrollTop directly on the
+  // messages container itself rather than calling scrollIntoView() on an
+  // end anchor: scrollIntoView() walks every scrollable ancestor, and on a
+  // host page it can scroll the page's own document instead of (or as well
+  // as) this container.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ block: "end" });
+    const el = messagesContainerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages, isTyping, pendingAction]);
 
   function closePanel() {
@@ -249,7 +254,7 @@ export function Widget({ config }: WidgetProps) {
             </div>
           </div>
 
-          <div className="nexa-messages">
+          <div className="nexa-messages" ref={messagesContainerRef}>
             {messages.map((m) => (
               <div key={m.id} className={`nexa-bubble nexa-bubble--${m.role}`}>
                 {m.text}
@@ -269,7 +274,6 @@ export function Widget({ config }: WidgetProps) {
                 </div>
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {suggested.length > 0 && messages.length <= 1 && (
