@@ -52,17 +52,59 @@ S3, Cloudflare Pages, your own CDN) and `dist-admin/` (static SPA). Both are
 plain static assets; no server runtime is required for Phase 1.
 
 ### Embedding the admin dashboard inside an existing dashboard
-`src/admin/App.tsx` exports `AdminApp` as a plain React component with no
-router or global CSS reset beyond `admin.css` (which is scoped to
-`.admin-shell`). Mount it as a route:
 
-```tsx
-import { AdminApp } from "nexa/src/admin/App";
-<Route path="/nexa" element={<AdminApp tenantId={currentTenantId} supabase={yourSupabaseClient} />} />
+**Recommended for every client (works with any host stack, no bundler
+changes needed): an iframe tab.** Build and host `dist-admin/` once per
+tenant (any static host — see "Standalone / self-hosted" above), then add
+one tab/route in the client's own dashboard that renders it:
+
+```html
+<iframe
+  src="https://admin.<tenant-domain>/?tenant=<tenantId>"
+  style="width:100%; height:100%; min-height:640px; border:0"
+  title="NEXA assistant settings"
+></iframe>
 ```
 
-The standalone build (`npm run build:admin` → `dist-admin/`) is for when you
-want it hosted on its own, e.g. `admin.yourclient.com`.
+This is the pattern to default to — it needs nothing from the host's own
+build (works the same in Next.js, Vite, CRA, Rails, plain HTML, anything
+that can render an iframe), and it's how this repository's own first real
+client integration (Top in Tech) mounts it. The only trade-off: the person
+signs in to NEXA's admin separately from the host site's own login (the
+iframe is its own origin, so it can't receive a parent-page auth token) —
+acceptable for a settings tab, same as embedding most third-party SaaS
+admin consoles. They need a row in `nexa_admins` for that tenant (see
+`supabase/migrations/0001_init.sql`'s own comment).
+
+**Advanced option, same-origin React/Next.js apps only:** `src/admin/App.tsx`
+exports `AdminApp` as a plain component (`<AdminApp tenantId supabase={yourSupabaseClient} />`,
+passing your own Supabase client to share its sign-in) with no router or
+global CSS reset beyond `admin.css` (scoped to `.admin-shell`). Importing it
+directly means adding this package as a dependency (e.g.
+`npm install github:greenbitesmarburg/nexa`) and, because it ships
+TypeScript/TSX source rather than a pre-built bundle, configuring your own
+bundler to transpile it — most setups only transpile your own project files
+by default. In Next.js this is one line (`transpilePackages: ["@topintech/nexa-widget"]`
+in `next.config.js`); in other bundlers it varies and isn't guaranteed to
+"just work". Reach for this only when you specifically need the admin to
+share the host app's own sign-in session; otherwise the iframe above is
+simpler and has no such caveat.
+
+### Add NEXA to a new client project — the repeatable checklist
+1. Pick the client's `tenantId` (short, stable, lowercase slug).
+2. Supabase: either their own project (run `supabase/migrations/0001_init.sql`,
+   add a `nexa_tenants` row and a `nexa_admins` row for each admin's Supabase
+   Auth user id — see the migration's own comment) or omit
+   `supabaseUrl`/`supabaseAnonKey` entirely to run on localStorage for a demo.
+3. Widget on their site: the single `<script data-tenant="...">` tag (any
+   site) or `<NexaAssistant config={{...}} />` (React/Next.js) — see
+   `README.md`.
+4. Admin tab in their own dashboard: build `dist-admin/` for that tenant,
+   host it, and add the iframe above as a settings/NEXA tab. (No dashboard
+   of their own yet? Just share the hosted `dist-admin/` URL directly.)
+5. In Character Studio, set the character, greeting, languages and brand
+   colour; in Knowledge Centre, add their first approved content before
+   switching anything from demo/local mode to live Supabase.
 
 ## Intelligence modes
 
@@ -71,13 +113,13 @@ want it hosted on its own, e.g. `admin.yourclient.com`.
   triggers, then fuzzy-matches against admin-approved knowledge via
   `fuse.js`. Below `confidenceThreshold` (default 0.45) it returns the
   configured fallback and sets `escalate: true` rather than guessing.
-- **Mode B — self-hosted (Ollama).** Not implemented. `NexaConfig.aiProvider`
-  has the shape for it; a server-side proxy endpoint that forwards the
-  conversation + approved knowledge to a local Ollama model, and translates
-  its answer back into an `AssistantReply`, is Phase 2 work.
-- **Mode C — external AI (Claude/OpenAI/Gemini).** Same status as Mode B.
-  Must be called from a server-side proxy — a browser widget must never hold
-  a provider API key.
+- **Mode B — self-hosted (Ollama)** and **Mode C — external AI (Claude/
+  OpenAI/Gemini).** Implemented: `IntelligenceRouter` calls a server-side
+  endpoint (`NexaConfig.aiProvider.endpoint`, never the provider directly
+  from the browser), with a reference backend included
+  (`supabase/functions/nexa-ai-proxy`) that grounds the model in the
+  tenant's approved knowledge. See "AI provider adapters" below for its one
+  real caveat: not yet smoke-tested against a live provider API.
 
 All three modes are specified to share one knowledge base, one set of
 behaviour rules, and one administrator-approved content set, so switching

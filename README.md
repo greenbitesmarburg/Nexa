@@ -5,11 +5,13 @@ any website, web app, SaaS product or online store. Ten distinct animated
 characters, a local (no-paid-AI-required) intelligence engine, and an admin
 dashboard for configuring it without writing code.
 
-**Status: Phase 1 (functional foundation) complete and builds clean.**
-Phase 2 (semantic retrieval, voice, behaviour-rule automation beyond keyword
-triggers, AI providers) and Phase 3 (3D characters, production multi-tenant
-auth, deployment automation) are not started — see `IMPLEMENTATION.md` for
-the exact line between what works today and what's planned.
+**Status: Phases 1 and 2 complete and builds clean** (10 characters, local
+intelligence, admin dashboard, all ingestion types, semantic retrieval,
+voice I/O, behaviour rules, AI provider adapters). Phase 3 (3D characters,
+deeper application awareness, deployment automation) is not started — see
+`IMPLEMENTATION.md` for the exact line between what works today and what's
+planned, and its "Add NEXA to a new client project" checklist for the
+repeatable setup (widget + an admin tab inside the client's own dashboard).
 
 ## What's in this repository
 
@@ -69,6 +71,20 @@ import { NexaAssistant } from "@topintech/nexa-widget/react";
 Full configuration reference: `API.md`. Per-character details: `CHARACTERS.md`.
 Architecture, data flow and what's implemented vs. planned: `IMPLEMENTATION.md`.
 
+## Admin dashboard, as a tab in the client's own site
+
+Host `dist-admin/` (built with `npm run build:admin`) anywhere static, then
+add one iframe as a tab/route in the client's own dashboard — works with any
+host stack, no bundler changes needed:
+
+```html
+<iframe src="https://admin.<tenant-domain>/?tenant=<tenantId>" style="width:100%;height:100%;min-height:640px;border:0"></iframe>
+```
+
+See `IMPLEMENTATION.md` → "Embedding the admin dashboard" for the advanced,
+same-origin-React-only alternative, and → "Add NEXA to a new client project"
+for the full repeatable checklist.
+
 ## Running against Supabase (optional)
 
 Without `supabaseUrl`/`supabaseAnonKey`, the widget and admin dashboard both
@@ -97,65 +113,24 @@ own knowledge base.
 
 ## What is NOT implemented yet (be accurate about this)
 
-- PDF, DOCX and image (OCR) text extraction (client-side, pdfjs-dist /
-  mammoth / Tesseract.js), Excel (`.xlsx`/`.xls`, client-side, read-excel-file)
-  and website page ingestion (server-side fetch, `nexa-website-ingest`) are
-  all implemented.
-  - PDF/DOCX/image/website each land as ONE reviewable item per file/page,
-    not auto-split into separate Q&A pairs — tested against real converted
-    documents and realistic FAQ HTML and confirmed that auto-splitting on
-    blank lines either merges unrelated answers together or duplicates a
-    line as both question and answer, since none of these formats reliably
-    preserve "this question and this answer are one pair" at the
-    text-extraction level. Structuring is left to the review step, same as
-    the brief's own ingestion pipeline describes.
-  - Excel IS auto-split per row (like CSV) because a spreadsheet has real
-    row/column structure, unlike free text — reliable here where it isn't
-    for the formats above. Needs "question"/"answer" columns, first sheet.
-  - OCR (Tesseract.js, English + German) runs in the admin dashboard only —
-    the admin build bundles its own worker, WASM core and trained-data
-    files (~5.6MB) so nothing is fetched from Tesseract.js's default CDN at
-    runtime; the public-facing widget is unaffected. It transcribes visible
-    text only; it does not understand what an image shows.
-- Audio/video transcription (`.mp3`/`.wav`/`.mp4`/`.mov`) runs a local
-  Whisper model (whisper-tiny, multilingual, quantized) entirely in the
-  browser via onnxruntime-web/WASM — no paid API, nothing leaves the
-  admin's tab. Admin-only, EN+DE, one reviewable item per file like
-  PDF/DOCX. Verified live (real speech in, correct words recognised). Its
-  model files are self-hosted, like OCR's, and are the biggest of the
-  optional downloads at ~58MB (vs ~5.6MB for OCR) — see IMPLEMENTATION.md
-  for the accuracy caveat (the tiny model trades size for accuracy; it can
-  mishear words even on clear speech) before relying on it for anything
-  high-stakes.
-- Deep-learning embedding-based retrieval. Mode A now blends Fuse fuzzy
-  matching with a local lexical-semantic layer (IDF-weighted bag-of-words
-  cosine similarity, bilingual EN/DE stopwords) that catches paraphrases
-  sharing distinctive words — see IMPLEMENTATION.md. It will not catch a
-  paraphrase with no shared vocabulary at all; that still needs an admin
-  synonym entry or a true embedding model, which is out of scope for a
-  dependency-free local mode.
-- Voice input/output now uses the browser's own Web Speech API (no paid
-  provider, no audio leaves the browser): a mic button for speech-to-text
-  and a mute/unmute toggle for text-to-speech on replies, muted by default.
-  Support is uneven across browsers (strong in Chrome/Edge, partial in
-  Safari, largely absent in Firefox) — the controls only appear when the
-  browser actually exposes the corresponding API. See IMPLEMENTATION.md.
-- Direct Ollama/Claude/OpenAI/Gemini calls from the browser — `IntelligenceRouter`
-  routes to a host-configured backend endpoint instead (Mode B/C). A
-  reference backend for that endpoint is now included
-  (`supabase/functions/nexa-ai-proxy`), grounding each provider in the
-  tenant's approved knowledge so it can't invent answers — but it hasn't
-  been run against real provider APIs in this
-  project's own testing (see IMPLEMENTATION.md); deploy and smoke-test it
-  yourself before relying on it.
-- `form`/`custom` actions — `navigate`, `link` and `webhook` are implemented.
-- Conversation analytics: Overview and Conversation Management now read real
-  logged turns (volume, escalation rate, top questions, unanswered
-  questions) — see IMPLEMENTATION.md. Thumbs-up/down satisfaction scoring is
-  not implemented.
-- Screen-reader/accessibility pass and load/performance testing.
+All knowledge ingestion types (manual, text/markdown/JSON/CSV, PDF, DOCX,
+Excel, image OCR, website pages, audio/video transcription), semantic
+retrieval, voice I/O, behaviour rules, conversation analytics and AI
+provider adapters (Mode B/C) are implemented — see `IMPLEMENTATION.md` for
+each one's real caveats (e.g. the Whisper model's accuracy trade-off,
+browser support gaps for voice, PDF/DOCX/website landing as one reviewable
+item per file rather than auto-split). What's genuinely still missing:
 
-Database access is attack-tested against a real Postgres, PostgREST and Deno
-with `npm run test:security`; it has not run on a hosted Supabase project yet.
+- `form`/`custom` actions (`navigate`, `link` and `webhook` are implemented).
+- Thumbs-up/down satisfaction scoring (analytics otherwise reads real data).
+- A true embedding model for paraphrases sharing no vocabulary at all (Mode
+  A's lexical-semantic layer catches paraphrases that share distinctive
+  words, not every paraphrase).
+- The AI proxy (Mode B/C reference backend) hasn't been smoke-tested
+  against a real provider API yet — deploy and test it yourself first.
+- Screen-reader/accessibility pass and load/performance testing.
+- Running `npm run test:security`'s checks against a real hosted Supabase
+  project (it's attack-tested against a real local Postgres/PostgREST/Deno
+  stack, not a live one yet).
 
 See `IMPLEMENTATION.md` for the phase-by-phase breakdown this maps to.

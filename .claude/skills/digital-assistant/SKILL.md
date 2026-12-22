@@ -13,16 +13,14 @@ engine, and an admin dashboard — see this repo's `README.md` and
 ## Common tasks
 
 **Integrate NEXA into a new site/app for a client**
-1. Decide the client's `tenantId` (short, stable, lowercase slug).
-2. Either run `supabase/migrations/0001_init.sql` against that client's own
-   Supabase project and add the tenant and its administrators (end of that
-   file), or use localStorage mode for a quick demo (omit
-   `supabaseUrl`/`supabaseAnonKey`). Only the publishable key goes in config.
-3. Use the Integration Centre admin page (or `API.md`) to generate the
-   single-script or React snippet for their site type.
-4. Do not fork this repository per client — only `tenantId` + config +
-   their Supabase credentials should differ. See `CLAUDE.md`'s "Project
-   structure rule".
+Follow `IMPLEMENTATION.md`'s "Add NEXA to a new client project" checklist:
+`tenantId`, Supabase (or localStorage demo), the widget on their site, and
+an admin tab in their own dashboard (an iframe at `dist-admin/`'s hosted URL
+— the default, works with any host stack; a same-origin React `<AdminApp>`
+import is the advanced alternative, see IMPLEMENTATION.md for its bundler
+caveat). Do not fork this repository per client — only `tenantId` + config +
+their Supabase credentials should differ. See `CLAUDE.md`'s "Project
+structure rule".
 
 **Add a new character**
 Follow `CHARACTERS.md` → "Adding an eleventh character": add a
@@ -30,12 +28,14 @@ Follow `CHARACTERS.md` → "Adding an eleventh character": add a
 `src/core/rig/`, then inspect rendered frames of every state.
 
 **Add a knowledge source**
-Phase 1 supports manual entry, `.txt`, `.md`, `.json`, `.csv` via
-`src/intelligence/knowledge.ts`. For anything else (PDF, DOCX, OCR, audio/
-video, website pages), there is no extraction worker yet — say so rather
-than faking support; see `IMPLEMENTATION.md`'s ingestion table for exactly
-what's missing and why (each needs a server-side worker: OCR, transcription,
-or a fetch+readability step).
+All of manual entry, `.txt`/`.md`/`.json`/`.csv`, PDF, DOCX, Excel, image
+OCR, audio/video transcription and website pages are implemented — see
+`src/intelligence/knowledge.ts`, `src/intelligence/fileExtract.ts` and
+`IMPLEMENTATION.md`'s ingestion section for each one's real caveats before
+promising more than it does (e.g. PDF/DOCX/website land as one reviewable
+item per file, not auto-split; Whisper transcription isn't reliably
+verbatim). For a genuinely new source type, add its extractor there and
+update that section honestly rather than leaving it to drift stale again.
 
 **Extend the local intelligence engine**
 Edit `src/intelligence/localEngine.ts`. Keep it answer-from-approved-content
