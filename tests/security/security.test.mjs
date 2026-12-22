@@ -286,7 +286,7 @@ test("the real admin store works end to end for a signed-in administrator", asyn
   await store.upsertKnowledge([{ ...item, status: "approved" }]);
   assert.equal((await store.listKnowledge()).find((k) => k.id === "new").status, "approved");
   await store.deleteKnowledge("new");
-  await store.upsertAction({ id: "n", tenantId: "acme", name: "n", kind: "link", requiresConfirmation: false, config: { url: "/x" } });
+  await store.upsertAction({ id: "n", tenantId: "acme", name: { en: "n" }, kind: "link", requiresConfirmation: false, config: { url: "/x" } });
   await store.upsertRule({ id: "n", tenantId: "acme", name: "n", trigger: { kind: "event", eventName: "e" }, animation: "happy", enabled: true });
   const cfg = await store.getResponseConfig();
   await store.setResponseConfig(cfg);

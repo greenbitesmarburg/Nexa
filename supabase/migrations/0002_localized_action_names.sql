@@ -10,5 +10,5 @@
 -- {"en": "<old value>"} so nothing is lost, but an admin should add the
 -- other languages' labels afterwards (Action Builder's name field now asks
 -- for one per configured language).
-alter table nexa_actions
+alter table public.nexa_actions
   alter column name type jsonb using jsonb_build_object('en', name);

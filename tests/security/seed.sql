@@ -21,10 +21,10 @@ insert into nexa_behaviour_rules (id, tenant_id, name, trigger, animation, enabl
   ('r1', 'acme', 'SECRET-rule-name', '{"kind":"keyword","terms":["hi"]}', 'happy', true, 'Hello'),
   ('r2', 'acme', 'off', '{"kind":"keyword","terms":["x"]}', 'happy', false, 'SECRET-disabled-rule');
 insert into nexa_actions (id, tenant_id, name, kind, requires_confirmation, config) values
-  ('link', 'acme', 'Menu', 'link', false, '{"url":"https://acme.example/menu","note":"SECRET-note"}'),
-  ('hook', 'acme', 'Call me', 'webhook', true, '{"url":"https://hook.test/SECRET-path"}'),
-  ('internal', 'acme', 'Internal', 'webhook', false, '{"url":"http://internal.test/"}'),
-  ('hook', 'other', 'Other hook', 'webhook', false, '{"url":"https://hook.test/other"}');
+  ('link', 'acme', '{"en":"Menu"}', 'link', false, '{"url":"https://acme.example/menu","note":"SECRET-note"}'),
+  ('hook', 'acme', '{"en":"Call me"}', 'webhook', true, '{"url":"https://hook.test/SECRET-path"}'),
+  ('internal', 'acme', '{"en":"Internal"}', 'webhook', false, '{"url":"http://internal.test/"}'),
+  ('hook', 'other', '{"en":"Other hook"}', 'webhook', false, '{"url":"https://hook.test/other"}');
 insert into nexa_response_config (tenant_id, config) values
   ('acme', '{"greetings":{"en":"Welcome to Acme"},"internalNote":"SECRET-config"}');
 insert into nexa_conversation_messages (tenant_id, session_id, role, text) values

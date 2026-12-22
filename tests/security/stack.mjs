@@ -98,6 +98,7 @@ export async function startStack() {
     file(join(here, "host-fixture.sql"));
     const hostBefore = hostState();
     file(join(root, "supabase/migrations/0001_init.sql"));
+    file(join(root, "supabase/migrations/0002_localized_action_names.sql"));
     file(join(here, "seed.sql"));
 
     const run = (cmd, args, env) => {
