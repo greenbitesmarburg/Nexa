@@ -40,6 +40,99 @@ function expandWithSynonyms(query: string, synonyms: Record<string, string[]>): 
   return expanded;
 }
 
+// Bilingual stopwords: common connective words that carry little meaning on
+// their own (English + German). Kept short and bilingual on purpose — this
+// is not a full linguistic stopword list, just enough to stop "do you do X"
+// vs "do you offer X" from diluting the words that actually distinguish one
+// knowledge item from another.
+const STOPWORDS = new Set([
+  "the", "a", "an", "is", "are", "do", "does", "did", "you", "your", "i", "we",
+  "to", "of", "for", "on", "in", "at", "it", "this", "that", "can", "could",
+  "have", "has", "and", "or", "please", "me", "my", "what", "how",
+  "der", "die", "das", "ein", "eine", "ist", "sind", "sie", "ihr", "ihre",
+  "zu", "von", "für", "auf", "in", "es", "und", "oder", "bitte", "mir",
+  "mein", "was", "wie", "können", "haben", "kann", "machen", "machst",
+]);
+
+function tokenize(text: string): string[] {
+  return normalise(text)
+    .split(" ")
+    .filter((w) => w.length > 1 && !STOPWORDS.has(w));
+}
+
+/**
+ * A lightweight local "semantic" layer: IDF-weighted bag-of-words cosine
+ * similarity over the knowledge base, with bilingual stopwords removed.
+ * This is classic information-retrieval statistics, not a deep-learning
+ * embedding model — it catches paraphrases that still share distinctive
+ * words ("do you do gift wrapping" vs "do you offer gift wrapping
+ * services") because common connective words are downweighted and rare,
+ * topic-carrying words dominate the similarity score. It will not catch a
+ * paraphrase with no shared vocabulary at all ("gift wrapping" vs "present
+ * packaging") — that still needs an admin-configured synonym, or an actual
+ * embedding model, which is out of scope for a dependency-free local mode.
+ */
+class LexicalSemanticIndex {
+  private idf = new Map<string, number>();
+  private vectors = new Map<string, Map<string, number>>(); // item id -> normalised tf-idf vector
+
+  constructor(items: KnowledgeItem[]) {
+    this.rebuild(items);
+  }
+
+  rebuild(items: KnowledgeItem[]) {
+    this.idf.clear();
+    this.vectors.clear();
+    const df = new Map<string, number>();
+    const itemTokens = items.map((item) => ({
+      item,
+      tokens: tokenize([item.question, ...(item.keywords ?? []), item.category ?? ""].join(" ")),
+    }));
+    for (const { tokens } of itemTokens) {
+      for (const token of new Set(tokens)) {
+        df.set(token, (df.get(token) ?? 0) + 1);
+      }
+    }
+    const n = items.length;
+    for (const [token, count] of df) {
+      this.idf.set(token, Math.log((n + 1) / (count + 1)) + 1);
+    }
+    for (const { item, tokens } of itemTokens) {
+      this.vectors.set(item.id, this.vectorFor(tokens));
+    }
+  }
+
+  private vectorFor(tokens: string[]): Map<string, number> {
+    const tf = new Map<string, number>();
+    for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
+    const vec = new Map<string, number>();
+    for (const [token, count] of tf) {
+      const idf = this.idf.get(token) ?? Math.log((this.vectors.size || 1) + 1) + 1; // unseen token: treat as maximally rare
+      vec.set(token, count * idf);
+    }
+    const norm = Math.sqrt([...vec.values()].reduce((sum, v) => sum + v * v, 0)) || 1;
+    for (const [token, v] of vec) vec.set(token, v / norm);
+    return vec;
+  }
+
+  /** Cosine similarity of the query against every item, as a Map of item id -> 0..1 score. */
+  scoreAll(query: string, items: KnowledgeItem[]): Map<string, number> {
+    const queryVec = this.vectorFor(tokenize(query));
+    const scores = new Map<string, number>();
+    for (const item of items) {
+      const itemVec = this.vectors.get(item.id);
+      if (!itemVec) continue;
+      let dot = 0;
+      for (const [token, w] of queryVec) {
+        const itemW = itemVec.get(token);
+        if (itemW) dot += w * itemW;
+      }
+      scores.set(item.id, Math.max(0, Math.min(1, dot)));
+    }
+    return scores;
+  }
+}
+
 /**
  * Mode A — local intelligence. No external AI call: this is keyword + fuzzy
  * matching over an administrator-approved knowledge base, plus a handful of
@@ -48,6 +141,7 @@ function expandWithSynonyms(query: string, synonyms: Record<string, string[]>): 
  */
 export class LocalIntelligenceEngine {
   private fuse: Fuse<KnowledgeItem>;
+  private semantic: LexicalSemanticIndex;
   private items: KnowledgeItem[];
   private rules: BehaviourRule[];
   private opts: Required<Omit<LocalEngineOptions, "synonyms" | "greetingText">> & {
@@ -76,11 +170,13 @@ export class LocalIntelligenceEngine {
       threshold: 0.42, // lower = stricter match
       ignoreLocation: true,
     });
+    this.semantic = new LexicalSemanticIndex(this.items);
   }
 
   updateKnowledge(items: KnowledgeItem[]) {
     this.items = items.filter((i) => i.status === "approved");
     this.fuse.setCollection(this.items);
+    this.semantic.rebuild(this.items);
   }
 
   /** A rule with an "event" trigger, fired directly by the host app (order
@@ -91,6 +187,29 @@ export class LocalIntelligenceEngine {
     const rule = this.rules.find((r) => r.trigger.kind === "event" && r.trigger.eventName === eventName);
     if (!rule) return null;
     return { text: rule.responseText ?? "", animation: rule.animation, confidence: 1, sourceIds: [] };
+  }
+
+  /**
+   * Ranks every approved item by the better of its Fuse fuzzy-match score
+   * and its lexical-semantic (TF-IDF cosine) score, so a paraphrase that
+   * fuzzy-matching alone scores too low on can still surface through shared
+   * distinctive words. Returns the single best item and its confidence.
+   */
+  private bestMatch(expandedQuery: string): { item: KnowledgeItem | null; confidence: number } {
+    const fuseResults = this.fuse.search(expandedQuery);
+    const fuseScores = new Map(fuseResults.map((r) => [r.item.id, Math.max(0, 1 - (r.score ?? 1))]));
+    const semanticScores = this.semantic.scoreAll(expandedQuery, this.items);
+
+    let best: KnowledgeItem | null = null;
+    let bestScore = 0;
+    for (const item of this.items) {
+      const score = Math.max(fuseScores.get(item.id) ?? 0, semanticScores.get(item.id) ?? 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    }
+    return { item: best, confidence: bestScore };
   }
 
   respond(rawQuery: string, locale: Locale = "en", context: { lastQuestion?: string } = {}): AssistantReply {
@@ -137,18 +256,14 @@ export class LocalIntelligenceEngine {
 
     const isComplaint = COMPLAINT_PATTERNS.test(rawQuery);
 
-    const results = this.fuse.search(expanded);
-    const best = results[0];
-    // Fuse score: 0 = perfect match, 1 = worst. Convert to a 0..1 confidence.
-    const confidence = best ? Math.max(0, 1 - (best.score ?? 1)) : 0;
+    const { item: bestItem, confidence } = this.bestMatch(expanded);
 
-    if (best && confidence >= this.opts.confidenceThreshold) {
-      const item = best.item;
+    if (bestItem && confidence >= this.opts.confidenceThreshold) {
       return {
-        text: item.answer,
+        text: bestItem.answer,
         animation: isComplaint ? "empathy" : animationForReplyKind("answer"),
         confidence,
-        sourceIds: [item.id],
+        sourceIds: [bestItem.id],
       };
     }
 
@@ -159,15 +274,13 @@ export class LocalIntelligenceEngine {
     // and is short enough to plausibly be a fragment.
     const wordCount = query.split(" ").filter(Boolean).length;
     if (context.lastQuestion && wordCount > 0 && wordCount <= 6) {
-      const combinedResults = this.fuse.search(normalise(`${context.lastQuestion} ${rawQuery}`));
-      const combinedBest = combinedResults[0];
-      const combinedConfidence = combinedBest ? Math.max(0, 1 - (combinedBest.score ?? 1)) : 0;
-      if (combinedBest && combinedConfidence >= this.opts.confidenceThreshold && combinedConfidence > confidence) {
+      const combined = this.bestMatch(normalise(`${context.lastQuestion} ${rawQuery}`));
+      if (combined.item && combined.confidence >= this.opts.confidenceThreshold && combined.confidence > confidence) {
         return {
-          text: combinedBest.item.answer,
+          text: combined.item.answer,
           animation: isComplaint ? "empathy" : animationForReplyKind("answer"),
-          confidence: combinedConfidence,
-          sourceIds: [combinedBest.item.id],
+          confidence: combined.confidence,
+          sourceIds: [combined.item.id],
         };
       }
     }

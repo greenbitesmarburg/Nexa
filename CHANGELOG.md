@@ -2,6 +2,26 @@
 
 All notable changes to NEXA are recorded here, newest first.
 
+## [Unreleased] — Phase 2 continued
+
+### Added
+- Local lexical-semantic retrieval layer in `LocalIntelligenceEngine`,
+  blended with the existing Fuse fuzzy matching — closes the paraphrase gap
+  (0.34 → 0.85 confidence on the test case from last session) without a
+  model download.
+- `NexaStore.listConversationTurns()` — reads back logged conversation
+  turns (Supabase or localStorage). Backs real conversation analytics on
+  the admin Overview page (conversation count, escalation rate,
+  most-asked questions) and a rebuilt Conversation Management page
+  (per-session turn/escalation counts, unanswered-question list).
+
+### Fixed
+- Conversation Management's "unanswered customer questions" list picked
+  the wrong question in a multi-turn session — it indexed into the
+  original turns array using an index from an already-filtered array.
+  Found and fixed while verifying the new analytics live, not by
+  inspection.
+
 ## [0.2.0] — 2026-12-22 — Phase 2 slice + Phase 1 hardening
 
 ### Added

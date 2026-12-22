@@ -179,10 +179,37 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   below): Cancel does nothing, Yes runs the action.
 - **Lightweight conversation context**: a short follow-up message that
   scores too low alone is retried combined with the previous question
-  before falling back — a heuristic, not real dialogue-state tracking or
-  semantic retrieval (neither is implemented; true semantic/embedding
-  search would need a model, and no model host is in this environment's
-  network allowlist).
+  before falling back — a heuristic, not real dialogue-state tracking.
+- **Local lexical-semantic retrieval** (`src/intelligence/localEngine.ts`,
+  `LexicalSemanticIndex`): Mode A now ranks every approved knowledge item by
+  the *better* of its Fuse fuzzy-match score and an IDF-weighted
+  bag-of-words cosine similarity score, with a short bilingual (EN/DE)
+  stopword list removed first. This is classic statistical IR, not a
+  deep-learning embedding model — no model host is in this environment's
+  network allowlist, and shipping one to the browser would work against
+  "keep the assistant lightweight". It genuinely fixes the paraphrase gap
+  found during testing when the paraphrase still shares distinctive words:
+  "do you do gift wrapping" against a knowledge item titled "Do you offer
+  gift wrapping services?" scored 0.34 (below the 0.45 threshold, wrongly
+  escalated) before this change, and 0.85 after — verified with a
+  standalone script exercising the real engine class, not by inspection.
+  It will not bridge a paraphrase with no shared vocabulary at all ("gift
+  wrapping" vs. "present packaging") — that still needs an admin-configured
+  synonym or a true embedding model.
+- **Conversation analytics** (`NexaStore.listConversationTurns`, Overview
+  and Conversation Management admin pages): reads back the turns
+  `logConversationTurn` already wrote (Supabase or localStorage), and
+  computes conversation count, message volume, escalation rate, "answered
+  without escalation" percentage, most-asked questions (grouped by exact
+  text, not semantic clustering), and a list of unanswered customer
+  questions. Verified live with seeded conversation data across two
+  sessions. Found and fixed a real bug while verifying this: the unanswered-
+  questions filter computed the "is this user turn's reply an escalation"
+  check using the index of the already-filtered (user-only) array instead
+  of the original newest-first turns array, so it flagged the wrong
+  question in a multi-turn session — confirmed wrong via screenshot, fixed,
+  and re-verified with the same seeded data. Thumbs-up/down satisfaction
+  scoring is not implemented — there's no UI to submit it yet.
 
 ## Testing performed this session
 

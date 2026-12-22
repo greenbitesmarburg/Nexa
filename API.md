@@ -133,6 +133,7 @@ await store.upsertAction(action);
 await store.getResponseConfig();
 await store.setResponseConfig(config);
 await store.logConversationTurn(sessionId, "user" | "assistant", text, meta?);
+await store.listConversationTurns(limit?); // newest-first, default limit 500 — backs admin analytics
 ```
 
 With `widgetKey` set, the store's first Supabase call POSTs
