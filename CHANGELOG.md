@@ -5,6 +5,11 @@ All notable changes to NEXA are recorded here, newest first.
 ## [Unreleased] — Phase 2 continued
 
 ### Added
+- Voice input/output via the browser's own Web Speech API — a mic button
+  (speech-to-text) and a mute/unmute toggle (text-to-speech on replies,
+  muted by default). No paid provider; controls only show when the
+  browser's API actually exists. Verified live by intercepting the real
+  `speechSynthesis.speak()` call.
 - `supabase/functions/nexa-ai-proxy` — a reference backend for Mode B/C
   (`aiProvider.endpoint`), grounding Ollama/Claude/OpenAI/Gemini in the
   tenant's approved knowledge so the model can't invent answers. Provider

@@ -102,7 +102,12 @@ own knowledge base.
   paraphrase with no shared vocabulary at all; that still needs an admin
   synonym entry or a true embedding model, which is out of scope for a
   dependency-free local mode.
-- Voice input/output (UI has a mute toggle; no TTS/STT provider wired).
+- Voice input/output now uses the browser's own Web Speech API (no paid
+  provider, no audio leaves the browser): a mic button for speech-to-text
+  and a mute/unmute toggle for text-to-speech on replies, muted by default.
+  Support is uneven across browsers (strong in Chrome/Edge, partial in
+  Safari, largely absent in Firefox) — the controls only appear when the
+  browser actually exposes the corresponding API. See IMPLEMENTATION.md.
 - Direct Ollama/Claude/OpenAI/Gemini calls from the browser — `IntelligenceRouter`
   routes to a host-configured backend endpoint instead (Mode B/C). A
   reference backend for that endpoint is now included

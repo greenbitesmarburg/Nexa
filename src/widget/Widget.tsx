@@ -8,6 +8,7 @@ import { IntelligenceRouter } from "../intelligence/router";
 import { NexaStore } from "../intelligence/store";
 import { executeAction } from "../intelligence/actions";
 import { t } from "./i18n";
+import { useSpeechInput, useSpeechOutput } from "./useSpeech";
 
 export interface WidgetProps {
   config: NexaConfig;
@@ -52,6 +53,9 @@ export function Widget({ config }: WidgetProps) {
   const lastQuestion = useRef<string | undefined>(undefined);
   const osReducedMotion = usePrefersReducedMotion();
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
+
+  const speechIn = useSpeechInput(locale, (text) => send(text));
+  const speechOut = useSpeechOutput();
 
   const store = useMemo(() => new NexaStore(config), [config.tenantId, config.supabaseUrl]);
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
@@ -135,6 +139,7 @@ export function Widget({ config }: WidgetProps) {
       reply,
     };
     setMessages((m) => [...m, assistantMsg]);
+    speechOut.speak(reply.text, locale);
     store.logConversationTurn(sessionId.current, "assistant", reply.text, { confidence: reply.confidence, escalate: reply.escalate }).catch(() => {});
   }
 
@@ -169,6 +174,15 @@ export function Widget({ config }: WidgetProps) {
               <div className="nexa-header__status">{t(locale, "online")}</div>
             </div>
             <div className="nexa-header__actions">
+              {speechOut.supported && (
+                <button
+                  className="nexa-iconbtn"
+                  aria-label={t(locale, speechOut.muted ? "unmute" : "mute")}
+                  onClick={() => speechOut.setMuted((m) => !m)}
+                >
+                  {speechOut.muted ? "🔇" : "🔊"}
+                </button>
+              )}
               <button className="nexa-iconbtn" aria-label={t(locale, "close")} onClick={() => setOpen(false)}>✕</button>
             </div>
           </div>
@@ -223,6 +237,17 @@ export function Widget({ config }: WidgetProps) {
               placeholder={t(locale, "inputPlaceholder")}
               aria-label={t(locale, "inputPlaceholder")}
             />
+            {speechIn.supported && (
+              <button
+                type="button"
+                className="nexa-iconbtn"
+                aria-label={t(locale, speechIn.listening ? "stopListening" : "startListening")}
+                aria-pressed={speechIn.listening}
+                onClick={() => (speechIn.listening ? speechIn.stop() : speechIn.start())}
+              >
+                {speechIn.listening ? "🔴" : "🎤"}
+              </button>
+            )}
             <button className="nexa-sendbtn" type="submit" disabled={!input.trim()} aria-label={t(locale, "send")}>➤</button>
           </form>
         </div>

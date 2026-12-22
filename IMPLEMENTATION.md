@@ -231,6 +231,21 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   sends `tenantId` in its POST body so this adapter knows whose knowledge to
   read.
 
+- **Voice input/output** (`src/widget/useSpeech.ts`): wraps the browser's
+  native Web Speech API — `SpeechRecognition` for speech-to-text and
+  `speechSynthesis` for text-to-speech — rather than a paid STT/TTS
+  provider. Both hooks feature-detect and the corresponding control (mic
+  button, mute/unmute toggle) only renders when the browser actually has
+  the API; support is genuinely uneven (good in Chrome/Edge, partial
+  Safari, largely absent Firefox), so this degrades to "control hidden",
+  never a broken button. Text-to-speech is muted by default — a widget that
+  starts talking unprompted is a worse experience than one that waits to be
+  asked, so the user opts in via the header toggle. Verified live: in
+  headless Chromium (where both APIs exist) the mic and mute controls
+  render, toggling mute actually flips `speechSynthesis.speak()` from
+  never-called to called with the reply text (checked by intercepting the
+  real `speak` call, not by reading the code).
+
 ## Testing performed this session
 
 - `tsc --noEmit` — passes, no type errors, after every change.
