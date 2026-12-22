@@ -336,7 +336,7 @@ export const leo: Artwork = {
   backdrop: ["#fff3e2", "#ffcf9e"],
   cue: { dx: 8 },
   // Quick, with a big overshoot.
-  tempo: { move: 330, ease: "cubic-bezier(.3,1.75,.5,1)", breathe: 2800 },
+  tempo: { move: 330, ease: "cubic-bezier(.3,1.38,.5,1)", breathe: 2800 },
   poses: (m) => ({
     // Both fists on the hips.
     idle: { R: { x: m.sx - 5, y: m.sy + 48, h: 52, hand: "relax" }, L: { x: m.sx - 5, y: m.sy + 48, h: 52, hand: "relax" }, face: { mouth: "grin" } },

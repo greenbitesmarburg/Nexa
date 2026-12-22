@@ -28,8 +28,8 @@ export function CharacterSVG({ character, state, size = 72, reducedMotion = fals
   const uid = useId().replace(/[^\w-]/g, "");
   const host = useRef<HTMLDivElement>(null);
   const art = ARTWORK[character.id] ?? ARTWORK.alex;
-  const pose = resolvePose(art, state);
   const bust = view === "bust" || (view === "auto" && size < BUST_BELOW);
+  const pose = bust ? fitBust(art, state) : resolvePose(art, state);
 
   useEffect(() => {
     if (!host.current || reducedMotion) return;
@@ -81,7 +81,7 @@ export function CharacterSVG({ character, state, size = 72, reducedMotion = fals
                   {art.front?.(c)}
                 </g>
                 {pose.prop === "card" && <ProductCard sx={m.sx} sy={m.sy} color={cue} />}
-                <Effects cue={art.cue} key={state} fx={pose.fx} hw={m.hw} ear={m.ear} sx={m.sx} sy={m.sy} color={cue} />
+                <Effects cue={art.cue} key={state} fx={pose.fx} hw={m.hw} ear={m.ear} sx={m.sx} sy={m.sy} color={cue} maxX={bust ? vs * 0.33 : undefined} />
               </g>
             </g>
           </Joint>
@@ -89,6 +89,14 @@ export function CharacterSVG({ character, state, size = 72, reducedMotion = fals
       </svg>
     </div>
   );
+}
+
+/** A full-size wave ends outside a head-and-shoulders crop, so raise the hand beside the face instead. */
+function fitBust(art: Artwork, state: AnimationState): Pose {
+  const pose = resolvePose(art, state);
+  if (state !== "greeting") return pose;
+  const limit = art.bust[2] * 0.33;
+  return { ...pose, head: { ...pose.head, x: -4, r: -4 }, R: { ...pose.R, x: Math.min(pose.R.x, limit), y: Math.min(pose.R.y, art.m.sy - 32), h: -176 } };
 }
 
 /** Round avatar: the bust on the character's own backdrop. The head may rise out of the circle; the body may not. */

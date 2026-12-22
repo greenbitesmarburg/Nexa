@@ -199,15 +199,16 @@ const CONFETTI: [number, number, string, number][] = [
 ];
 
 /** Overlay cues, positioned around the head from the skeleton's measurements. */
-export function Effects({ fx, hw, ear, sx, sy, color, cue = {} }: { cue?: Artwork["cue"]; fx?: Effect; hw: number; ear: number; sx: number; sy: number; color: string }) {
+export function Effects({ fx, hw, ear, sx, sy, color, cue = {}, maxX }: { cue?: Artwork["cue"]; maxX?: number; fx?: Effect; hw: number; ear: number; sx: number; sy: number; color: string }) {
   if (!fx) return null;
   const side = cue.side ?? 1;
-  const x = hw + 19 + (cue.dx ?? 0);
-  const y = ear - 38 + (cue.dy ?? 0);
+  // In a round avatar the corners are cut off, so cues move in over the hair.
+  const x = Math.min(hw + 19 + (cue.dx ?? 0), maxX ?? Infinity);
+  const y = ear - 38 + (cue.dy ?? 0) + (maxX ? 5 : 0);
   switch (fx) {
     case "dots":
       return (
-        <g transform={`translate(${side === 1 ? x - 4 : -x - 25} ${y + 2}) scale(.86)`} className="nx-fx nx-fx--dots">
+        <g transform={`translate(${side === 1 ? x - (maxX ? 14 : 4) : -x - (maxX ? 11 : 25)} ${y + 2}) scale(.86)`} className="nx-fx nx-fx--dots">
           <circle r="3" cx={side === 1 ? -3 : 31} cy="11" fill="#fff" stroke={color} strokeWidth="1.6" />
           <path d="M4-14H24A9 9 0 0 1 24 4H4A9 9 0 0 1 4-14Z" fill="#fff" stroke={color} strokeWidth="1.8" />
           {[5, 14, 23].map((cx) => <circle key={cx} className="nx-dot" cx={cx} cy="-5" r="2.5" fill={color} />)}
@@ -232,7 +233,7 @@ export function Effects({ fx, hw, ear, sx, sy, color, cue = {} }: { cue?: Artwor
       );
     case "heart":
       return (
-        <g transform={`translate(${side === 1 ? x + 3 : -x - 10} ${y - 2})`} className="nx-fx nx-fx--bob">
+        <g transform={`translate(${side === 1 ? x + 3 : -x - (maxX ? 1 : 10)} ${y - 2})`} className="nx-fx nx-fx--bob">
           <path d="M0 9C-14-1-10-11-4.6-11Q-1-11 0-7Q1-11 4.6-11C10-11 14-1 0 9Z" fill="#ff6b81" stroke="#fff" strokeWidth="1.8" />
         </g>
       );

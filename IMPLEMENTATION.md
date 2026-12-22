@@ -109,17 +109,28 @@ silently ingesting nothing — see `parseKnowledgeFile` in
 
 ## Animation states
 
-Thirteen states (`entering`, `idle`, `greeting`, `listening`, `thinking`,
-`speaking`, `gesture`, `happy`, `empathy`, `uncertain`, `apologising`,
-`celebrating`, `loading`, `exiting`) are implemented as CSS keyframe
-animations per character style, driven by `AnimationEngine`
-(`src/core/animationEngine.ts`), a dependency-free finite-state machine.
-`prefers-reduced-motion` and `NexaConfig.reducedMotion` both disable all
-keyframes, falling back to static characters.
+Seventeen states: `entering`, `idle`, `greeting`, `listening`, `thinking`,
+`searching`, `loading`, `speaking`, `gesture` (pointing), `recommending`,
+`happy`, `success` (task completed), `celebrating` (also excitement),
+`empathy` (also concern and acknowledging a complaint), `uncertain`,
+`apologising`, `exiting`.
 
-Mouth sync during `speaking` is a generic open/close loop, not phoneme-level
-lip sync — true viseme-based sync needs either a TTS provider that emits
-timing data or a dedicated lip-sync library, neither of which is wired up.
+- **Which state plays**: `AnimationEngine` (`src/core/animationEngine.ts`),
+  dependency-free. Any reaction can follow any other; unknown names fall back
+  to `idle`. Replies hold for roughly their reading time (`holdForText`).
+- **What a state looks like**: a pose in `src/core/rig/poses.ts` (joint
+  targets, facial expression, optional cue or prop) shared by all characters,
+  with per-character overrides. Arms use two-bone IK, so limbs cannot detach.
+- **Motion**: `src/core/character.css`. Joints ease between poses; loops run
+  on separate wrapper elements on top.
+- **Gaze** follows the pointer; animation pauses while off screen
+  (`src/core/rig/runtime.ts`).
+- **Reduced motion** (`prefers-reduced-motion` or `NexaConfig.reducedMotion`)
+  removes all movement but keeps the pose, expression and cue of each state.
+
+While the browser voice is on, `speaking` lasts as long as the voice does. The
+mouth itself is an irregular loop, not phoneme-level lip sync, which would need
+a TTS provider that emits timing data.
 
 ## Security & tenant isolation — current state and gaps
 
@@ -264,6 +275,12 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   that knowledge answering still works alongside both.
 - **Tenant isolation**: verified against a real local Postgres instance
   (not simulated) — see "Phase 2 additions" above.
+- **Character redesign**: rendered frames of the states inspected for all 10
+  characters at large and avatar size in headless Chromium; live widget run on
+  desktop and an iPhone 13 profile (entrance, greeting, reply reactions, exit,
+  nothing covering the send button, no running animations under reduced
+  motion); voice timing checked with a stubbed `speechSynthesis`. Not run in
+  Safari or Firefox, on physical devices, or profiled for CPU use.
 - Not yet done: a screen-reader/accessibility pass, and load/performance
   testing. Low risk for this stage but should happen before this is pointed
   at real production traffic.

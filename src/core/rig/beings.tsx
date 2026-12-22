@@ -160,7 +160,7 @@ export const orbit: Artwork = {
         <LightMouth c={c} y={130} color="#ffffff" />
       </g>
       <g transform="translate(0 130) rotate(-15)">
-        <path d={RING} fill="none" stroke={c.url("ring")} strokeWidth="5" />
+        <path d={RING} fill="none" stroke={c.url("ring")} strokeWidth="5" strokeLinecap="round" />
         <path d={RING} fill="none" stroke="#fff" strokeWidth="1.4" opacity="0.7" transform="translate(0 -1)" />
         <g className="nx-moon nx-moon--front"><circle r="7.5" fill="#dffbff" /><circle r="7.5" fill="#7ff0ff" opacity="0.5" /><circle cx="-2.4" cy="-2.4" r="2.2" fill="#fff" /></g>
       </g>
@@ -177,7 +177,7 @@ export const pixel: Artwork = {
   m: { sx: 31, sy: 168, l1: 27, l2: 25, hw: 52, ear: 104, chin: 148, neck: 150 },
   bust: [-92, 12, 176],
   backdrop: ["#efeaff", "#c4b7ff"],
-  tempo: { move: 280, ease: "cubic-bezier(.3,2,.5,1)", breathe: 2200 },
+  tempo: { move: 280, ease: "cubic-bezier(.3,1.5,.5,1)", breathe: 2200 },
   cue: { dx: 2, dy: -14 },
   poses: (m) => ({
     idle: { R: { x: m.sx + 20, y: m.sy + 34, h: -20, hand: "relax" }, L: { x: m.sx + 20, y: m.sy + 34, h: -20, hand: "relax" }, head: { r: 3 }, face: { mouth: "grin", lid: 0.03 } },

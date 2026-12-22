@@ -4,6 +4,24 @@ All notable changes to NEXA are recorded here, newest first.
 
 ## [Unreleased] — Phase 2 continued
 
+### Changed
+- All 10 characters redrawn as original full-figure SVG on a jointed rig
+  (`src/core/rig/`), with their own outfits, stance and timing. Full figure
+  from 80 px, head and shoulders below. Character ids, names and the widget
+  API are unchanged. Widget script grows by about 19 KB gzipped.
+- The launcher is an avatar on the character's own backdrop with a brand
+  colour ring, instead of a solid brand-colour disc.
+- New states `searching`, `recommending`, `success`; pointer gaze; entrance
+  and exit; animation pauses off screen. A completed action plays `success`
+  (was `celebrating`).
+
+### Fixed
+- The floating launcher covered the send button in full-screen mobile chat.
+- The state machine rejected most reactions: a complaint reply, or an order
+  event while idle, silently fell back to `idle` instead of playing.
+- Waving arms rotated around the wrong point and left the body.
+- The admin dashboard never loaded the character animations.
+
 ### Added
 - Voice input/output via the browser's own Web Speech API — a mic button
   (speech-to-text) and a mute/unmute toggle (text-to-speech on replies,

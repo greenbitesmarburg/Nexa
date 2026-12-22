@@ -1,9 +1,9 @@
 # CHARACTERS.md
 
-Ten characters, defined in `src/core/characters.ts`, rendered by
-`src/core/CharacterSVG.tsx`. Each `style` value maps to a genuinely different
-SVG silhouette (not a recolour of one base shape) so the ten feel distinct at
-a glance even before any animation plays.
+Ten characters, defined in `src/core/characters.ts` and drawn in
+`src/core/rig/humans.tsx` and `src/core/rig/beings.tsx`. Each has its own
+artwork, outfit, resting stance and timing. Live reference: the admin
+dashboard's Character Studio and Playground.
 
 | ID | Name | Role | Style | Tone | Primary colour |
 |---|---|---|---|---|---|
@@ -18,34 +18,36 @@ a glance even before any animation plays.
 | `echo` | Echo | Minimalistic futuristic humanoid | humanoid | calm | `#E4E7EB` pale grey |
 | `lumi` | Lumi | Friendly magical creature | creature | playful | `#7ED6A5` mint |
 
+## How to recognise them
+
+| Character | Silhouette and role cue | Movement |
+|---|---|---|
+| Alex | Navy suit, gold tie, glasses; hands folded | Composed, small overshoot |
+| Emma | Headset, copper ponytail, coral cardigan; hand on hip | Lively |
+| Sophia | High bun, black wrap dress, gold jewellery | Slow, no overshoot |
+| Leo | Curls and beard, orange apron, green neckerchief; fists on hips | Fast, bouncy |
+| Mia | Black bob, white coat over teal scrubs, stethoscope | Gentle |
+| Nova | White shell, glass visor face, antenna fin, hovers on a beam | Even, servo-like |
+| Orbit | Glass sphere, tilted ring with a moon, detached hands | Drifting |
+| Pixel | Boxy head with stepped pixel ears, D-pad belly, plug tail | Springy |
+| Echo | Slim porcelain figure, visor band, sound arcs around the head | Slowest, minimal |
+| Lumi | Big ears, glowing antennae, wings, tail | Soft, fluttering |
+
 ## Adding an eleventh character
 
-1. Add a `CharacterDefinition` to `CHARACTERS` in `src/core/characters.ts`
-   (palette, personality, `style`).
-2. If it needs a new silhouette, add a branch in `CharacterSVG.tsx` for that
-   `style` — reuse an existing one if the shape is close enough (e.g. a
-   second `human` character only needs a new palette).
-3. It appears automatically in Character Studio, Playground and the
-   Integration Centre's character picker — nothing else references the
-   character list by name.
+1. Add the id to `CharacterId` and a `CharacterDefinition` to `CHARACTERS`.
+2. Add an `Artwork` (see `src/core/rig/types.ts`) and register it in
+   `src/core/rig/artwork.ts`. Give it skeleton measurements and drawing
+   functions for head, torso, arms and hand; reuse `Hand`, `Eye`, `Mouth` and
+   `Brow` from `parts.tsx`. All states then work without further code.
+3. Override single states in `poses` only where the personality calls for it.
+4. Check rendered frames of every state, at 200 px and at 60 px.
 
-## Animation states per character
+It then appears automatically in Character Studio, Playground and the
+Integration Centre.
 
-All ten characters support the full 13-state set (`entering` … `exiting`,
-see `IMPLEMENTATION.md`). Per-style differences:
-
-- **human**: arm wave on `greeting`, arm point on `gesture`, mouth-shape
-  `speaking` loop.
-- **robot** (`nova`): rectangular blink, flat mouth-bar pulse on `speaking`.
-- **floating** (`orbit`): no arms; `idle` adds a slow vertical float, `loading`
-  spins the outer ring.
-- **fictional-tech** (`pixel`): white sclera + pupil eyes, small ambient
-  "spark" twinkles unique to this style.
-- **humanoid** (`echo`): visor-style eye bars rather than circular eyes,
-  most restrained motion of the ten (fits its "economical" personality).
-- **creature** (`lumi`): ears, warmer mouth curve; `celebrating` triggers the
-  same glow-pulse as `nova`/`orbit` since it's the one creature character
-  with a `glow` colour defined.
+Use `<CharacterSVG>` for the figure and `<CharacterAvatar>` for the round
+version. State details: `IMPLEMENTATION.md`, "Animation states".
 
 ## Voice
 
