@@ -53,8 +53,13 @@ so no backend is required to try it).
 
 ## React / Next.js integration
 
+```bash
+npm install github:greenbitesmarburg/nexa
+```
+
 ```tsx
 import { NexaAssistant } from "@topintech/nexa-widget/react";
+import "@topintech/nexa-widget/react/style.css";
 
 <NexaAssistant config={{
   tenantId: "acme",

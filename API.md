@@ -65,9 +65,14 @@ window.NexaWidget.fireEvent("acme", "order_completed"); // trigger an event-kind
 
 ## React entry (`src/widget/react.tsx`)
 
+Compiled component — installs with no bundler configuration in any React
+18 or 19 / Next.js project; see IMPLEMENTATION.md "Embedding the admin
+dashboard" for the same pattern applied to `AdminApp`.
+
 ```tsx
 import { NexaAssistant, type NexaConfig } from "@topintech/nexa-widget/react";
 import { fireNexaEvent } from "@topintech/nexa-widget/react";
+import "@topintech/nexa-widget/react/style.css";
 <NexaAssistant config={config} />
 fireNexaEvent("acme", "order_completed");
 ```

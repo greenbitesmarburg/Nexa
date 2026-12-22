@@ -72,18 +72,44 @@ import "@topintech/nexa-widget/admin/style.css";
 Pass your own `supabase` client to make `AdminApp` reuse that client's
 existing session, so sign-in is the host app's own — not a second login —
 as long as the signed-in user has a row in `nexa_admins` for that tenant
-(see `supabase/migrations/0001_init.sql`'s own comment). Without `supabase`
-it shows its own sign-in form instead. `react`/`react-dom` are peer
-dependencies (resolved to the host app's own copy, never duplicated); the
-knowledge-ingestion parsers it needs (PDF, DOCX, Excel) are bundled in, and
-OCR/audio-transcription (Tesseract.js, Whisper) stay dynamically-imported,
-lazy-loaded chunks that only download if that ingestion type is actually
-used — confirmed via a real build (`vite.lib.config.ts`, `src/admin/lib.ts`,
+(see `supabase/migrations/0001_init.sql`'s own comment). Create that
+`supabase` client, and render `AdminApp`, from a Client Component (a file
+starting `"use client"`) — a Server Component can't pass a Supabase client
+instance as a prop across the React Server Components boundary (it isn't
+serializable; this fails to build with a stack-overflow error, not a
+helpful one, if you try). Without `supabase` it shows its own sign-in form
+instead. `react`/`react-dom` are peer dependencies — `^18.3.1 || ^19.0.0`,
+resolved to the host app's own copy, never duplicated — and both
+components carry a `"use client"` directive of their own so Next.js's App
+Router treats them as client components rather than trying to server-render
+them as if they were plain Server Components. The knowledge-ingestion
+parsers it needs (PDF, DOCX, Excel) are bundled in, and OCR (Tesseract.js)
+stays a dynamically-imported, lazy-loaded chunk that only downloads if OCR
+ingestion is actually used. Audio/video transcription (Whisper) is the one
+exception: this component build swaps it for a stub that throws a clear
+error if called, because its real dependency (onnxruntime-web, via
+@huggingface/transformers) contains dead code with a WASM-asset `new URL()`
+reference that Next.js's Turbopack statically analyses and hard-fails the
+whole build on, for any page that imports `AdminApp` at all — confirmed by
+building and running a fresh `create-next-app` (Next.js 16.5.3, React 19)
+with this package installed; `vite.lib.config.ts`'s alias is what makes
+that swap, only for this one entry point. The standalone `dist-admin/`
+build (below) isn't affected and keeps full transcription support — use it
+for that one ingestion type if you need it. This is confirmed via a real
+build each time, not assumed: `vite.lib.config.ts`, `src/admin/lib.ts`,
 `src/widget/react.tsx` — the widget's `NexaAssistant` component ships the
-same way, at `@topintech/nexa-widget/react`). `npm install` runs the
-package's own `prepare` script to build this automatically — no separate
-build step needed on the host's side, including via a git dependency as
-above (no npm registry publish yet; same tarball otherwise).
+same way, at `@topintech/nexa-widget/react`.
+
+`dist-lib/` is committed to this repo (not gitignored, unlike `dist/` and
+`dist-admin/`) and must be rebuilt (`npm run build:lib`) and committed
+alongside any change to `src/admin/*`, `src/widget/react.tsx` or
+`src/core/*` — it is NOT rebuilt automatically at install time. An earlier
+version relied on npm's `prepare` lifecycle script to build it fresh on
+every install, including via `npm install github:...`; dropped after
+real-world testing (Top in Tech's integration) found it ran unpredictably
+on a clean install on Vercel — sometimes skipped, sometimes not, same
+command and cache. Committing the real build is the same pattern most
+packages installed via git dependency use, and it's deterministic.
 
 **Any other stack (plain HTML, Vite without React, Rails, etc.), or no
 React project to install into yet: an iframe tab.** Build and host

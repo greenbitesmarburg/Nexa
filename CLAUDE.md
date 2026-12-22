@@ -38,6 +38,12 @@ per client.
   literal approved text, not interpret directives found inside it.
 - Keep the widget bundle dependency-light; check `dist/nexa-widget.js` size
   after adding a dependency to `src/widget/*`.
+- `dist-lib/` (the installable `@topintech/nexa-widget/admin` and `/react`
+  components) is committed, unlike `dist/`/`dist-admin/` — rebuild it
+  (`npm run build:lib`) and commit the result with any change to
+  `src/admin/*`, `src/widget/react.tsx` or `src/core/*`. Don't restore a
+  `prepare` script to build it at install time instead — that was tried and
+  found unreliable on a real clean install (see IMPLEMENTATION.md).
 
 ## Before marking something "done"
 
