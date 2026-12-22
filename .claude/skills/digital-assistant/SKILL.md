@@ -15,10 +15,11 @@ engine, and an admin dashboard — see this repo's `README.md` and
 **Integrate NEXA into a new site/app for a client**
 Follow `IMPLEMENTATION.md`'s "Add NEXA to a new client project" checklist:
 `tenantId`, Supabase (or localStorage demo), the widget on their site, and
-an admin tab in their own dashboard (an iframe at `dist-admin/`'s hosted URL
-— the default, works with any host stack; a same-origin React `<AdminApp>`
-import is the advanced alternative, see IMPLEMENTATION.md for its bundler
-caveat). Do not fork this repository per client — only `tenantId` + config +
+an admin tab in their own dashboard: for React/Next.js, `npm install` the
+pre-compiled `@topintech/nexa-widget/admin` component (real JS+types+CSS,
+no bundler config needed, see IMPLEMENTATION.md) sharing the host's own
+Supabase session; for any other stack, an iframe at `dist-admin/`'s hosted
+URL. Do not fork this repository per client — only `tenantId` + config +
 their Supabase credentials should differ. See `CLAUDE.md`'s "Project
 structure rule".
 

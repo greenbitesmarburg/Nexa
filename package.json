@@ -4,11 +4,29 @@
   "private": true,
   "type": "module",
   "description": "NEXA — Universal Animated Digital Assistant (Top in Tech)",
+  "exports": {
+    "./admin": {
+      "types": "./dist-lib/admin/index.d.ts",
+      "import": "./dist-lib/admin/index.js"
+    },
+    "./admin/style.css": "./dist-lib/admin/style.css",
+    "./react": {
+      "types": "./dist-lib/react/index.d.ts",
+      "import": "./dist-lib/react/index.js"
+    }
+  },
+  "sideEffects": [
+    "*.css"
+  ],
   "scripts": {
     "dev:admin": "vite --config vite.admin.config.ts",
     "build:admin": "vite build --config vite.admin.config.ts",
     "build:widget": "node scripts/build-widget.mjs",
-    "build": "npm run build:widget && npm run build:admin",
+    "build:lib:admin": "LIB_TARGET=admin vite build --config vite.lib.config.ts",
+    "build:lib:react": "LIB_TARGET=react vite build --config vite.lib.config.ts",
+    "build:lib": "npm run build:lib:admin && npm run build:lib:react",
+    "build": "npm run build:widget && npm run build:admin && npm run build:lib",
+    "prepare": "npm run build:lib",
     "typecheck": "tsc --noEmit",
     "test:security": "node --test tests/security/security.test.mjs"
   },
@@ -18,17 +36,22 @@
     "fuse.js": "^7.0.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
     "read-excel-file": "^9.3.32",
     "tesseract.js": "^7.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "esbuild": "^0.23.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.5.4",
-    "vite": "^5.4.1"
+    "vite": "^5.4.1",
+    "vite-plugin-dts": "^5.1.2"
   }
 }

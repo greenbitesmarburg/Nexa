@@ -53,10 +53,42 @@ plain static assets; no server runtime is required for Phase 1.
 
 ### Embedding the admin dashboard inside an existing dashboard
 
-**Recommended for every client (works with any host stack, no bundler
-changes needed): an iframe tab.** Build and host `dist-admin/` once per
-tenant (any static host — see "Standalone / self-hosted" above), then add
-one tab/route in the client's own dashboard that renders it:
+**React / Next.js (recommended): install the pre-compiled `AdminApp`
+component.** It ships as real compiled JS + bundled type declarations +
+CSS — not raw TSX — so no bundler configuration (no `transpilePackages`,
+no Babel/webpack loader change) is needed in any React or Next.js project:
+
+```bash
+npm install github:greenbitesmarburg/nexa
+```
+
+```tsx
+import { AdminApp } from "@topintech/nexa-widget/admin";
+import "@topintech/nexa-widget/admin/style.css";
+
+<AdminApp tenantId="acme" supabase={yourSupabaseClient} />
+```
+
+Pass your own `supabase` client to make `AdminApp` reuse that client's
+existing session, so sign-in is the host app's own — not a second login —
+as long as the signed-in user has a row in `nexa_admins` for that tenant
+(see `supabase/migrations/0001_init.sql`'s own comment). Without `supabase`
+it shows its own sign-in form instead. `react`/`react-dom` are peer
+dependencies (resolved to the host app's own copy, never duplicated); the
+knowledge-ingestion parsers it needs (PDF, DOCX, Excel) are bundled in, and
+OCR/audio-transcription (Tesseract.js, Whisper) stay dynamically-imported,
+lazy-loaded chunks that only download if that ingestion type is actually
+used — confirmed via a real build (`vite.lib.config.ts`, `src/admin/lib.ts`,
+`src/widget/react.tsx` — the widget's `NexaAssistant` component ships the
+same way, at `@topintech/nexa-widget/react`). `npm install` runs the
+package's own `prepare` script to build this automatically — no separate
+build step needed on the host's side, including via a git dependency as
+above (no npm registry publish yet; same tarball otherwise).
+
+**Any other stack (plain HTML, Vite without React, Rails, etc.), or no
+React project to install into yet: an iframe tab.** Build and host
+`dist-admin/` once per tenant (any static host — see "Standalone /
+self-hosted" above), then add one tab/route that renders it:
 
 ```html
 <iframe
@@ -66,29 +98,13 @@ one tab/route in the client's own dashboard that renders it:
 ></iframe>
 ```
 
-This is the pattern to default to — it needs nothing from the host's own
-build (works the same in Next.js, Vite, CRA, Rails, plain HTML, anything
-that can render an iframe), and it's how this repository's own first real
-client integration (Top in Tech) mounts it. The only trade-off: the person
-signs in to NEXA's admin separately from the host site's own login (the
+Works the same in any stack that can render an iframe, with one trade-off:
+sign-in to NEXA's admin is separate from the host site's own login (the
 iframe is its own origin, so it can't receive a parent-page auth token) —
 acceptable for a settings tab, same as embedding most third-party SaaS
-admin consoles. They need a row in `nexa_admins` for that tenant (see
-`supabase/migrations/0001_init.sql`'s own comment).
-
-**Advanced option, same-origin React/Next.js apps only:** `src/admin/App.tsx`
-exports `AdminApp` as a plain component (`<AdminApp tenantId supabase={yourSupabaseClient} />`,
-passing your own Supabase client to share its sign-in) with no router or
-global CSS reset beyond `admin.css` (scoped to `.admin-shell`). Importing it
-directly means adding this package as a dependency (e.g.
-`npm install github:greenbitesmarburg/nexa`) and, because it ships
-TypeScript/TSX source rather than a pre-built bundle, configuring your own
-bundler to transpile it — most setups only transpile your own project files
-by default. In Next.js this is one line (`transpilePackages: ["@topintech/nexa-widget"]`
-in `next.config.js`); in other bundlers it varies and isn't guaranteed to
-"just work". Reach for this only when you specifically need the admin to
-share the host app's own sign-in session; otherwise the iframe above is
-simpler and has no such caveat.
+admin consoles, and the only option when the host site has no React/Next.js
+app of its own to install a component into (e.g. a plain static marketing
+site with no existing dashboard).
 
 ### Add NEXA to a new client project — the repeatable checklist
 1. Pick the client's `tenantId` (short, stable, lowercase slug).
@@ -99,9 +115,11 @@ simpler and has no such caveat.
 3. Widget on their site: the single `<script data-tenant="...">` tag (any
    site) or `<NexaAssistant config={{...}} />` (React/Next.js) — see
    `README.md`.
-4. Admin tab in their own dashboard: build `dist-admin/` for that tenant,
-   host it, and add the iframe above as a settings/NEXA tab. (No dashboard
-   of their own yet? Just share the hosted `dist-admin/` URL directly.)
+4. Admin tab in their own dashboard: if it's a React/Next.js app, `npm install`
+   the package and mount `<AdminApp tenantId supabase={...} />` for one shared
+   login (no bundler change needed — see above). Otherwise, build and host
+   `dist-admin/` for that tenant and add it as an iframe tab. (No dashboard of
+   their own yet? Just share the hosted `dist-admin/` URL directly.)
 5. In Character Studio, set the character, greeting, languages and brand
    colour; in Knowledge Centre, add their first approved content before
    switching anything from demo/local mode to live Supabase.

@@ -73,16 +73,26 @@ Architecture, data flow and what's implemented vs. planned: `IMPLEMENTATION.md`.
 
 ## Admin dashboard, as a tab in the client's own site
 
-Host `dist-admin/` (built with `npm run build:admin`) anywhere static, then
-add one iframe as a tab/route in the client's own dashboard — works with any
-host stack, no bundler changes needed:
+**React/Next.js:** install the pre-compiled component (real JS + types +
+CSS, no bundler config needed) and mount it, sharing the host app's own
+Supabase session for one login:
+
+```tsx
+import { AdminApp } from "@topintech/nexa-widget/admin";
+import "@topintech/nexa-widget/admin/style.css";
+
+<AdminApp tenantId="acme" supabase={yourSupabaseClient} />
+```
+
+**Any other stack:** host `dist-admin/` (built with `npm run build:admin`)
+anywhere static, then add one iframe as a tab/route instead:
 
 ```html
 <iframe src="https://admin.<tenant-domain>/?tenant=<tenantId>" style="width:100%;height:100%;min-height:640px;border:0"></iframe>
 ```
 
-See `IMPLEMENTATION.md` → "Embedding the admin dashboard" for the advanced,
-same-origin-React-only alternative, and → "Add NEXA to a new client project"
+See `IMPLEMENTATION.md` → "Embedding the admin dashboard" for details, and
+→ "Add NEXA to a new client project"
 for the full repeatable checklist.
 
 ## Running against Supabase (optional)
