@@ -62,7 +62,7 @@ import { NexaAssistant } from "@topintech/nexa-widget/react";
   theme: "light",
   position: "bottom-right",
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 }} />
 ```
 
@@ -75,12 +75,16 @@ Without `supabaseUrl`/`supabaseAnonKey`, the widget and admin dashboard both
 run against `localStorage` — enough to demo everything end to end. To persist
 knowledge, rules and conversations centrally:
 
-```bash
-supabase db push   # or paste supabase/migrations/0001_init.sql into the SQL editor
-```
+1. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push`).
+   It only creates `nexa_*` objects, so it can share a project with a website.
+2. Add the client and its first administrator, as shown at the end of that file.
+3. Pass the project's URL and **publishable** key to the widget config and to the
+   dashboard's `.env` (copy `.env.example`).
+4. Optional functions, each deployed with `--no-verify-jwt`: `nexa-action`
+   (webhook actions), `nexa-website-ingest`, `nexa-ai-proxy`.
 
-Then pass your project's URL and anon key in config (widget) or `.env`
-(admin dashboard — copy `.env.example`).
+Visitors can only read published content and add to their own conversation;
+administrators sign in. See `IMPLEMENTATION.md` → "Security & tenant isolation".
 
 ## Multi-client / multi-tenant use
 
@@ -141,7 +145,7 @@ own knowledge base.
   reference backend for that endpoint is now included
   (`supabase/functions/nexa-ai-proxy`), grounding each provider in the
   tenant's approved knowledge so it can't invent answers — but it hasn't
-  been run against real provider APIs or a real Deno runtime in this
+  been run against real provider APIs in this
   project's own testing (see IMPLEMENTATION.md); deploy and smoke-test it
   yourself before relying on it.
 - `form`/`custom` actions — `navigate`, `link` and `webhook` are implemented.
@@ -151,9 +155,7 @@ own knowledge base.
   not implemented.
 - Screen-reader/accessibility pass and load/performance testing.
 
-Tenant isolation (RLS) was tightened in migration 0002 and verified against
-a real Postgres instance — see IMPLEMENTATION.md "Phase 2 additions" for
-what changed and the one-time migration step this needs on an existing
-Supabase project.
+Database access is attack-tested against a real Postgres, PostgREST and Deno
+with `npm run test:security`; it has not run on a hosted Supabase project yet.
 
 See `IMPLEMENTATION.md` for the phase-by-phase breakdown this maps to.

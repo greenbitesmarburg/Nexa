@@ -4,6 +4,22 @@ All notable changes to NEXA are recorded here, newest first.
 
 ## [Unreleased] — Phase 2 continued
 
+### Security (breaking: replaces migrations 0001 and 0002)
+- Visitors no longer get a token or any table access. They can load published
+  content and append to a conversation through two database functions.
+- Administrators sign in with Supabase Auth and need a `nexa_admins` row
+  (`viewer`, `editor` or `admin`).
+- Removed `nexa-auth`, `widgetKey`, `authEndpoint`, `data-widget-key` and
+  `NexaStore.logConversationTurn`. Works with current signing keys and API keys.
+- Webhook actions run through the new `nexa-action` function, so their
+  addresses stay on the server.
+- `nexa-ai-proxy` no longer takes provider, model or endpoint from the caller,
+  is off by default and has a daily limit. `nexa-website-ingest` needs a signed-in
+  editor and refuses internal addresses.
+- Rate limits, `javascript:` link blocking, a rollback script, and
+  `npm run test:security`.
+- The widget no longer contains the Supabase client: 87 KB gzipped, was 149 KB.
+
 ### Changed
 - All 10 characters redrawn as original full-figure SVG on a jointed rig
   (`src/core/rig/`), with their own outfits, stance and timing. Full figure

@@ -9,7 +9,8 @@
     "build:admin": "vite build --config vite.admin.config.ts",
     "build:widget": "node scripts/build-widget.mjs",
     "build": "npm run build:widget && npm run build:admin",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:security": "node --test tests/security/security.test.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

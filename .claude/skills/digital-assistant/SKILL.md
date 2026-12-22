@@ -15,8 +15,9 @@ engine, and an admin dashboard — see this repo's `README.md` and
 **Integrate NEXA into a new site/app for a client**
 1. Decide the client's `tenantId` (short, stable, lowercase slug).
 2. Either run `supabase/migrations/0001_init.sql` against that client's own
-   Supabase project, or use localStorage mode for a quick demo (omit
-   `supabaseUrl`/`supabaseAnonKey`).
+   Supabase project and add the tenant and its administrators (end of that
+   file), or use localStorage mode for a quick demo (omit
+   `supabaseUrl`/`supabaseAnonKey`). Only the publishable key goes in config.
 3. Use the Integration Centre admin page (or `API.md`) to generate the
    single-script or React snippet for their site type.
 4. Do not fork this repository per client — only `tenantId` + config +
@@ -43,7 +44,7 @@ knowledge — below `confidenceThreshold` it must escalate, not guess.
 
 **Add an admin dashboard section**
 Add a page component under `src/admin/pages/`, wire it into the `TABS`
-array and render branch in `src/admin/App.tsx`. Reuse `NexaStore` for
+array and render branch in `src/admin/App.tsx`, and decide which roles see it. Reuse `NexaStore` for
 persistence so it stays tenant-scoped and Supabase/localStorage-agnostic.
 
 ## Before calling anything "done"

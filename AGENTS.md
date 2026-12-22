@@ -21,11 +21,12 @@ npm run dev:admin     # admin dashboard dev server, runs against localStorage wi
    `src/intelligence/knowledge.ts`, sanity-check in the admin Playground
    (`npm run dev:admin` → Playground tab) rather than assuming the change
    behaves as intended.
-4. Update `IMPLEMENTATION.md`'s feature tables and "Testing performed"
+4. If you touched `supabase/`, a store or an action: `npm run test:security`.
+5. Update `IMPLEMENTATION.md`'s feature tables and "Testing performed"
    section if you implement or change the status of a feature listed there.
    Don't let that file go stale — it's the thing a human or another agent
    checks before trusting a "done" claim.
-5. Add a `CHANGELOG.md` entry.
+6. Add a `CHANGELOG.md` entry.
 
 ## Hard rules
 

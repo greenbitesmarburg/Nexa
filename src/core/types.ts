@@ -102,13 +102,9 @@ export interface NexaConfig {
   suggestedQuestions?: Record<Locale, string[]>;
   reducedMotion?: "auto" | "always" | "never";
   supabaseUrl?: string;
+  /** The project's publishable key (sb_publishable_...). Safe in public code.
+   * A legacy anon key also works until Supabase retires them at the end of 2026. */
   supabaseAnonKey?: string;
-  /** Per-tenant widget key for the nexa-auth edge function — see
-   * supabase/migrations/0002_tenant_auth.sql. Required once that migration's
-   * RLS policies are applied; omit only for a deployment intentionally kept
-   * on Phase 1's open policies. */
-  widgetKey?: string;
-  authEndpoint?: string;
   // Intelligence mode. "local" needs no external AI service and is the default.
   intelligenceMode?: "local" | "self-hosted" | "external";
   aiProvider?: {
