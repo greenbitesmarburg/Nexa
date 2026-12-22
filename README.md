@@ -93,8 +93,19 @@ own knowledge base.
 
 ## What is NOT implemented yet (be accurate about this)
 
-- OCR, audio/video transcription, PDF/DOCX extraction, website crawling for
-  knowledge ingestion (supported: manual entry, .txt, .md, .json, .csv).
+- PDF and DOCX text extraction (client-side, pdfjs-dist/mammoth) and website
+  page ingestion (server-side fetch, `nexa-website-ingest`) are implemented.
+  Each lands as ONE reviewable item per file/page, not auto-split into
+  separate Q&A pairs — tested against both and confirmed that auto-splitting
+  on blank lines either merges unrelated answers together or duplicates a
+  line as both question and answer, since neither format reliably preserves
+  "this question and this answer are one pair" at the text-extraction
+  level. Splitting a document into distinct items is left to the review
+  step, same as the brief's own ingestion pipeline describes.
+- OCR (scanned PDFs, images) and audio/video transcription are not
+  implemented — no local, dependency-free model fits this environment or a
+  "lightweight widget" without either a paid API or a multi-megabyte
+  runtime download (e.g. Tesseract.js's language models).
 - Deep-learning embedding-based retrieval. Mode A now blends Fuse fuzzy
   matching with a local lexical-semantic layer (IDF-weighted bag-of-words
   cosine similarity, bilingual EN/DE stopwords) that catches paraphrases

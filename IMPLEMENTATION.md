@@ -246,6 +246,35 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   never-called to called with the reply text (checked by intercepting the
   real `speak` call, not by reading the code).
 
+- **Knowledge ingestion: PDF, DOCX, website** (`src/intelligence/fileExtract.ts`,
+  `supabase/functions/nexa-website-ingest`, `draftKnowledgeItemFromDocument`
+  in `knowledge.ts`): PDF text comes out via pdfjs-dist (client-side, its
+  worker bundled locally — no CDN), DOCX via mammoth (client-side), and a
+  website page via a server-side edge function (fetches the URL, strips
+  `<script>`/`<style>`/comments, decodes entities) to avoid the browser's
+  CORS restrictions on fetching arbitrary third-party pages. All three land
+  as ONE pending knowledge item per file/page rather than being auto-split
+  into separate Q&A pairs. This was a deliberate change after testing the
+  obvious alternative (reusing the existing blank-line-based
+  `parseTextOrMarkdown` splitter, which works fine for hand-written
+  `.txt`/`.md`): against a real LibreOffice-converted FAQ document, it
+  either merged two unrelated Q&A pairs into one item (when the document's
+  paragraph breaks didn't align with the original blank lines) or split a
+  question from its own answer into two separate rows, each duplicated as
+  both question and answer. The same failure mode was confirmed against
+  realistic FAQ HTML (`<p>` per question, separate `<p>` per answer — a
+  common markup pattern). Rather than build a fragile, over-engineered
+  heuristic for an inherently hard problem, a document/page lands as one
+  item with its full extracted text, which the admin splits or edits during
+  review — matching the brief's own "Upload → Extract → Structure → Review
+  → Approve" pipeline, where structuring is explicitly a human step.
+  Answer text over 4000 characters is truncated with a note, since a whole
+  document as one knowledge-item answer isn't useful to Mode A's matching
+  otherwise. OCR and audio/video transcription remain unimplemented: no
+  dependency-free model fits "no paid AI" plus "keep the assistant
+  lightweight" in this environment (Tesseract.js, the usual free option,
+  downloads a multi-megabyte language model at runtime).
+
 ## Testing performed this session
 
 - `tsc --noEmit` — passes, no type errors, after every change.

@@ -39,7 +39,7 @@ export function draftKnowledgeItem(
 /** Plain text / Markdown: splits on blank-line-separated blocks of
  * "Q: ...\nA: ..." (or "## question\nanswer"). Falls back to treating
  * each paragraph as a single answer with the first line as its question. */
-export function parseTextOrMarkdown(tenantId: string, raw: string, sourceType: "text" | "markdown", sourceRef?: string): KnowledgeItem[] {
+export function parseTextOrMarkdown(tenantId: string, raw: string, sourceType: "text" | "markdown" | "pdf" | "docx" | "website", sourceRef?: string): KnowledgeItem[] {
   const blocks = raw.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   const items: KnowledgeItem[] = [];
   for (const block of blocks) {
@@ -111,11 +111,47 @@ function splitCsvRows(raw: string): string[][] {
   return rows;
 }
 
+const MAX_DOCUMENT_ANSWER_CHARS = 4000;
+
 /**
- * Dispatches a file by extension to the right parser. PDF, DOCX, image-OCR,
- * audio/video transcription and website extraction are Phase 1 unfinished —
- * they need a server-side extraction step (see IMPLEMENTATION.md) and throw
- * here rather than silently producing nothing.
+ * PDF and DOCX text extraction (fileExtract.ts) gets the document's text out
+ * reliably, but NOT its paragraph structure: a PDF has no "blank line"
+ * concept at the text-run level (pdf.js only marks line endings, not blank
+ * ones), and a DOCX's paragraph breaks don't reliably distinguish "this line
+ * continues the previous answer" from "this starts a new Q&A pair" either —
+ * confirmed by testing both against a real converted FAQ document, where the
+ * blank-line-based splitter (used for .txt/.md) either merged unrelated
+ * answers together or split a single answer across rows. Rather than chase
+ * a fragile heuristic for an inherently hard problem (this is what document-
+ * understanding AI exists for), a PDF or DOCX upload lands as ONE pending
+ * item per file with the raw extracted text as its answer — matching the
+ * brief's own "Upload → Extract → Structure → Review → Approve" pipeline,
+ * where structuring a document into distinct Q&A items is the admin's step,
+ * not something auto-split that might silently merge or sever answers.
+ *
+ * The same reasoning applies to a fetched website page (sourceType
+ * "website"): tested against real HTML where a question and its answer sit
+ * in separate <p>/<div> tags (a common FAQ markup pattern) — the blank-line
+ * splitter treated each as its own item, producing a page full of
+ * one-line, duplicated-as-both-question-and-answer rows instead of paired
+ * Q&A. One reviewable item per page avoids that.
+ */
+export function draftKnowledgeItemFromDocument(tenantId: string, filename: string, text: string, sourceType: "pdf" | "docx" | "website"): KnowledgeItem[] {
+  const trimmed = text.trim();
+  const truncated = trimmed.length > MAX_DOCUMENT_ANSWER_CHARS;
+  const answer = truncated
+    ? `${trimmed.slice(0, MAX_DOCUMENT_ANSWER_CHARS)}\n\n[...truncated — split this into separate items or shorten it before approving]`
+    : trimmed;
+  const question = filename.replace(/\.[^.]+$/, "");
+  return [draftKnowledgeItem(tenantId, question, answer, sourceType, filename)];
+}
+
+/**
+ * Dispatches already-extracted text by original file extension to the right
+ * parser. PDF/DOCX don't come through here — see
+ * draftKnowledgeItemFromDocument above for why they're handled separately.
+ * Image OCR and audio/video transcription are not implemented (see
+ * fileExtract.ts for why) and never reach here either.
  */
 export function parseKnowledgeFile(tenantId: string, filename: string, raw: string): KnowledgeItem[] {
   const ext = filename.split(".").pop()?.toLowerCase();
@@ -129,19 +165,6 @@ export function parseKnowledgeFile(tenantId: string, filename: string, raw: stri
       return parseJson(tenantId, raw, filename);
     case "csv":
       return parseCsv(tenantId, raw, filename);
-    case "pdf":
-    case "docx":
-    case "png":
-    case "jpg":
-    case "jpeg":
-    case "mp3":
-    case "wav":
-    case "mp4":
-    case "mov":
-      throw new Error(
-        `.${ext} ingestion needs a server-side extraction worker (OCR / transcription) that is not part of Phase 1. ` +
-          `See IMPLEMENTATION.md → "Knowledge sources not yet implemented".`
-      );
     default:
       throw new Error(`Unsupported file type: .${ext}`);
   }

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { KnowledgeItem } from "../../core/types";
 import type { NexaStore } from "../../intelligence/store";
-import { draftKnowledgeItem, parseKnowledgeFile } from "../../intelligence/knowledge";
+import { draftKnowledgeItem, draftKnowledgeItemFromDocument, parseKnowledgeFile } from "../../intelligence/knowledge";
+import { extractTextFromFile } from "../../intelligence/fileExtract";
 
 export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantId: string }) {
   const [items, setItems] = useState<KnowledgeItem[]>([]);
@@ -22,14 +23,38 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
     setError(null);
     for (const file of Array.from(files)) {
       try {
-        const text = await file.text();
-        const parsed = parseKnowledgeFile(tenantId, file.name, text);
+        const ext = file.name.split(".").pop()?.toLowerCase();
+        const text = await extractTextFromFile(file);
+        const parsed =
+          ext === "pdf" || ext === "docx"
+            ? draftKnowledgeItemFromDocument(tenantId, file.name, text, ext)
+            : parseKnowledgeFile(tenantId, file.name, text);
         await store.upsertKnowledge(parsed);
       } catch (e: any) {
         setError(`${file.name}: ${e.message}`);
       }
     }
     refresh();
+  }
+
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [websiteBusy, setWebsiteBusy] = useState(false);
+
+  async function handleWebsite() {
+    if (!websiteUrl.trim()) return;
+    setError(null);
+    setWebsiteBusy(true);
+    try {
+      const { text } = await store.callEdgeFunction<{ text: string }>("nexa-website-ingest", { url: websiteUrl.trim() });
+      const parsed = draftKnowledgeItemFromDocument(tenantId, websiteUrl.trim(), text, "website");
+      await store.upsertKnowledge(parsed);
+      setWebsiteUrl("");
+      refresh();
+    } catch (e: any) {
+      setError(`${websiteUrl}: ${e.message}`);
+    } finally {
+      setWebsiteBusy(false);
+    }
   }
 
   async function addManual() {
@@ -65,13 +90,38 @@ export function KnowledgeCentre({ store, tenantId }: { store: NexaStore; tenantI
         style={{ borderStyle: "dashed", textAlign: "center", cursor: "pointer" }}
         onClick={() => fileRef.current?.click()}
       >
-        <div>Drag &amp; drop .txt, .md, .json or .csv files here, or click to browse</div>
+        <div>Drag &amp; drop .txt, .md, .json, .csv, .pdf or .docx files here, or click to browse</div>
         <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
-          PDF, DOCX, images, audio and video need a server-side extraction worker — not available in Phase 1.
+          PDF and DOCX text is extracted in your browser and lands as one item per file for you to split or edit
+          below — automatically re-splitting a document into separate Q&amp;A pairs isn't reliable, so this
+          doesn't pretend to. A scanned (image-only) PDF, or images/audio/video, need OCR or transcription,
+          which isn't implemented — see IMPLEMENTATION.md for why.
         </div>
-        <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.json,.csv" onChange={(e) => handleFiles(e.target.files)} />
+        <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.json,.csv,.pdf,.docx" onChange={(e) => handleFiles(e.target.files)} />
       </div>
       {error && <div className="admin-card" style={{ color: "#E8637A" }}>{error}</div>}
+
+      <div className="admin-card">
+        <div className="admin-label" style={{ marginBottom: 8 }}>Add from a website page</div>
+        <div className="form-field">
+          <label>Page URL</label>
+          <input
+            className="admin-input"
+            value={websiteUrl}
+            onChange={(e) => setWebsiteUrl(e.target.value)}
+            placeholder="https://example.com/faq"
+          />
+        </div>
+        <button className="admin-btn" disabled={websiteBusy || !websiteUrl.trim()} onClick={handleWebsite}>
+          {websiteBusy ? "Fetching…" : "Fetch & add for review"}
+        </button>
+        <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 8 }}>
+          Fetched server-side (see nexa-website-ingest) to avoid the browser's cross-origin restrictions. Lands
+          as one item for the whole page, same as a PDF/DOCX upload — splitting it into separate Q&amp;A pairs
+          automatically isn't reliable (a question and its answer are often in separate HTML elements), so this
+          doesn't pretend to; split or edit it below before approving.
+        </p>
+      </div>
 
       <div className="admin-card">
         <div className="admin-label" style={{ marginBottom: 8 }}>Add manually</div>

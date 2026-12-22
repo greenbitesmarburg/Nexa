@@ -126,6 +126,21 @@ secrets; Ollama needs only `OLLAMA_URL` since it's self-hosted. Deploy with
 `tenantId` in its request body so this function knows whose knowledge to
 read.
 
+## Website ingestion (`supabase/functions/nexa-website-ingest/index.ts`)
+
+```ts
+const { text, sourceUrl } = await store.callEdgeFunction<{ text: string; sourceUrl: string }>(
+  "nexa-website-ingest",
+  { url: "https://example.com/faq" }
+);
+```
+
+Fetches the URL server-side (avoids the browser's CORS restrictions), strips
+`<script>`/`<style>`/comments and tags, decodes entities, and returns the
+visible text. No AI processing — extraction only. `NexaStore.callEdgeFunction`
+is a small generic helper for calling any deployed edge function under the
+current tenant.
+
 ## `NexaStore` (`src/intelligence/store.ts`)
 
 Tenant-scoped persistence, Supabase or localStorage depending on whether
@@ -161,7 +176,19 @@ draftKnowledgeItem(tenantId, question, answer, sourceType, sourceRef?, category?
 parseTextOrMarkdown(tenantId, raw, "text" | "markdown", sourceRef?)
 parseJson(tenantId, raw, sourceRef?)        // expects [{question, answer, category?}]
 parseCsv(tenantId, raw, sourceRef?)         // expects question,answer[,category] columns
-parseKnowledgeFile(tenantId, filename, raw) // dispatches by extension; throws on PDF/DOCX/image/audio/video
+parseKnowledgeFile(tenantId, filename, raw) // dispatches .txt/.md/.json/.csv by extension
+draftKnowledgeItemFromDocument(tenantId, filename, text, "pdf" | "docx" | "website")
+// one pending item per file/page — see IMPLEMENTATION.md for why PDF/DOCX/
+// website aren't auto-split into separate Q&A pairs
+```
+
+## File text extraction (`src/intelligence/fileExtract.ts`)
+
+```ts
+extractTextFromFile(file: File): Promise<string> // dispatches by extension
+extractPdfText(file: File): Promise<string>      // pdfjs-dist; throws if no text layer (scanned PDF)
+extractDocxText(file: File): Promise<string>     // mammoth
+// .png/.jpg/.jpeg, .mp3/.wav, .mp4/.mov all throw a specific "not implemented, here's why" error
 ```
 
 ## `AnimationEngine` (`src/core/animationEngine.ts`)

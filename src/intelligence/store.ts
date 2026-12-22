@@ -59,6 +59,28 @@ export class NexaStore {
     return !!(this.config.supabaseUrl && this.config.supabaseAnonKey);
   }
 
+  /**
+   * Calls a deployed Supabase edge function under this tenant, e.g.
+   * `nexa-website-ingest`. Used by admin features that need a server-side
+   * step (fetching a URL avoids the browser's cross-origin restrictions;
+   * calling an AI provider avoids shipping its key to the browser). Throws
+   * if no Supabase project is configured — there's nowhere to deploy an
+   * edge function to in local/demo mode.
+   */
+  async callEdgeFunction<T = unknown>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (!this.config.supabaseUrl) {
+      throw new Error(`${name} needs a Supabase project configured — not available in local/demo mode.`);
+    }
+    const res = await fetch(`${this.config.supabaseUrl}/functions/v1/${name}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(this.config.supabaseAnonKey ? { apikey: this.config.supabaseAnonKey } : {}) },
+      body: JSON.stringify({ ...body, tenantId: this.tenantId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as any)?.error ?? `${name} returned ${res.status}`);
+    return data as T;
+  }
+
   /** Lazily builds (and caches) the Supabase client, authenticating via
    * nexa-auth first when a widgetKey is configured. Falls back to a bare
    * anon-key client — with just a console warning — when no widgetKey is

@@ -5,6 +5,13 @@ All notable changes to NEXA are recorded here, newest first.
 ## [Unreleased] — Phase 2 continued
 
 ### Added
+- Knowledge ingestion: PDF and DOCX text extraction (client-side, pdfjs-dist
+  + mammoth) and website page ingestion (`supabase/functions/nexa-website-ingest`,
+  server-side fetch to avoid CORS). Each lands as one reviewable item per
+  file/page rather than auto-split into Q&A pairs — tested against both a
+  real converted document and realistic FAQ HTML, where blank-line-based
+  auto-splitting produced merged or duplicated items in both cases. OCR and
+  audio/video transcription remain out of scope (documented why).
 - Voice input/output via the browser's own Web Speech API — a mic button
   (speech-to-text) and a mute/unmute toggle (text-to-speech on replies,
   muted by default). No paid provider; controls only show when the
