@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CHARACTER_LIST } from "../../core/characters";
-import { CharacterSVG } from "../../core/CharacterSVG";
+import { CharacterAvatar } from "../../core/CharacterSVG";
 import type { CharacterId, NexaConfig } from "../../core/types";
 import type { NexaStore } from "../../intelligence/store";
 
@@ -52,10 +52,9 @@ export function CharacterStudio({ store, tenantId }: { store: NexaStore; tenantI
             <div key={c.id} style={{ textAlign: "center" }}>
               <div
                 className={`char-swatch${character === c.id ? " selected" : ""}`}
-                style={{ background: c.palette.secondary }}
                 onClick={() => setCharacter(c.id)}
               >
-                <CharacterSVG character={c} state="idle" size={36} />
+                <CharacterAvatar character={c} state="idle" size={60} />
               </div>
               <div style={{ fontSize: 11, marginTop: 4 }}>{c.name}</div>
             </div>

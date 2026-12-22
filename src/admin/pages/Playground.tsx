@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CHARACTERS } from "../../core/characters";
 import { CharacterSVG } from "../../core/CharacterSVG";
+import { holdForText } from "../../core/animationEngine";
 import type { AnimationState, CharacterId, ConversationMessage } from "../../core/types";
 import { LocalIntelligenceEngine } from "../../intelligence/localEngine";
 import type { NexaStore } from "../../intelligence/store";
@@ -29,6 +30,14 @@ export function Playground({ store, tenantId }: { store: NexaStore; tenantId: st
     loadEngine();
   }, [store]);
 
+  // Same behaviour as the live widget: play the reaction, then settle back to idle.
+  useEffect(() => {
+    if (animState === "idle") return;
+    const text = messages[messages.length - 1]?.text ?? "";
+    const id = setTimeout(() => setAnimState("idle"), holdForText(text));
+    return () => clearTimeout(id);
+  }, [animState, messages]);
+
   function send() {
     if (!input.trim() || !engine) return;
     const reply = engine.respond(input, "en");
@@ -48,7 +57,7 @@ export function Playground({ store, tenantId }: { store: NexaStore; tenantId: st
       <h2>Assistant Playground</h2>
       <div className="admin-card admin-row" style={{ alignItems: "flex-start", gap: 24 }}>
         <div style={{ textAlign: "center" }}>
-          <CharacterSVG character={def} state={animState} size={96} />
+          <CharacterSVG character={def} state={animState} size={200} />
           <select className="admin-select" value={character} onChange={(e) => setCharacter(e.target.value as CharacterId)} style={{ marginTop: 10 }}>
             {Object.values(CHARACTERS).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>

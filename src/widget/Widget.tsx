@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CHARACTERS } from "../core/characters";
-import { CharacterSVG } from "../core/CharacterSVG";
-import { AnimationEngine } from "../core/animationEngine";
+import { CharacterAvatar } from "../core/CharacterSVG";
+import { AnimationEngine, holdForText } from "../core/animationEngine";
 import type { ActionDefinition, AnimationState, AssistantReply, ConversationMessage, Locale, NexaConfig, QuickAction } from "../core/types";
 import { LocalIntelligenceEngine } from "../intelligence/localEngine";
 import { IntelligenceRouter } from "../intelligence/router";
@@ -42,6 +42,10 @@ export function dispatchNexaEvent(tenantId: string, eventName: string) {
 export function Widget({ config }: WidgetProps) {
   const character = CHARACTERS[config.character] ?? CHARACTERS.alex;
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [locale, setLocale] = useState<Locale>(config.defaultLanguage ?? "en");
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [input, setInput] = useState("");
@@ -85,7 +89,7 @@ export function Widget({ config }: WidgetProps) {
       eventHandlers.set(config.tenantId, (eventName) => {
         const reply = local.handleEvent(eventName);
         if (!reply) return;
-        engine.transition(reply.animation, 1600);
+        engine.transition(reply.animation, holdForText(reply.text));
         setMessages((m) => [...m, { id: uid(), role: "assistant", text: reply.text, createdAt: new Date().toISOString(), reply }]);
       });
     })();
@@ -96,12 +100,39 @@ export function Widget({ config }: WidgetProps) {
   }, [store]);
 
   useEffect(() => {
-    engine.transition("idle");
+    engine.transition("entering", 700);
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
   }, [engine]);
+
+  // On phones the open panel replaces the launcher, so keyboard focus has to move with it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const launcherHidden = launcherRef.current && getComputedStyle(launcherRef.current).display === "none";
+    if (open && launcherHidden) closeRef.current?.focus({ preventScroll: true });
+    if (!open && wasOpen.current && (!document.activeElement || document.activeElement === document.body)) {
+      launcherRef.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  function closePanel() {
+    if (closing) return;
+    const finish = () => {
+      setOpen(false);
+      setClosing(false);
+      engine.transition("idle");
+    };
+    if (reducedMotion) return finish();
+    setClosing(true);
+    engine.transition("exiting");
+    closeTimer.current = setTimeout(finish, 260);
+  }
 
   function openPanel() {
     setOpen(true);
-    engine.transition("greeting", 1200);
+    engine.transition("greeting", 2400);
     if (messages.length === 0) {
       const greetText = config.greeting?.[locale] ?? (locale === "de" ? `Hallo, ich bin ${config.assistantName ?? character.name}!` : `Hi, I'm ${config.assistantName ?? character.name}!`);
       setMessages([{ id: uid(), role: "assistant", text: greetText, createdAt: new Date().toISOString() }]);
@@ -125,7 +156,9 @@ export function Widget({ config }: WidgetProps) {
 
     await new Promise((r) => setTimeout(r, 180));
     setIsTyping(false);
-    engine.transition(reply.animation, 1600);
+    // A plain answer that arrives with product or service cards is presented rather than just spoken.
+    const animation = reply.animation === "speaking" && reply.cards?.length ? "recommending" : reply.animation;
+    engine.transition(animation, holdForText(reply.text));
 
     const assistantMsg: ConversationMessage = {
       id: uid(),
@@ -149,7 +182,7 @@ export function Widget({ config }: WidgetProps) {
   async function doRunAction(action: ActionDefinition) {
     setPendingAction(null);
     const result = await executeAction(action);
-    engine.transition(result.ok ? "celebrating" : "apologising", 1600);
+    engine.transition(result.ok ? "success" : "apologising", holdForText(result.message));
     setMessages((m) => [
       ...m,
       { id: uid(), role: "assistant", text: result.message, createdAt: new Date().toISOString() },
@@ -159,17 +192,17 @@ export function Widget({ config }: WidgetProps) {
   const suggested: string[] = config.suggestedQuestions?.[locale] ?? [];
 
   return (
-    <div className="nexa-root" data-position={config.position} data-theme={resolveTheme(config.theme)} style={{ ["--nexa-brand-color" as any]: config.brandColor }}>
+    <div className="nexa-root" data-position={config.position} data-theme={resolveTheme(config.theme)} data-open={open || undefined} style={{ ["--nexa-brand-color" as any]: config.brandColor }}>
       {open && (
-        <div className="nexa-panel">
+        <div className="nexa-panel" data-closing={closing || undefined}>
           <div className="nexa-header">
-            <CharacterSVG character={character} state={animState} size={40} reducedMotion={reducedMotion} />
+            <CharacterAvatar character={character} state={animState} size={56} reducedMotion={reducedMotion} />
             <div>
               <div className="nexa-header__name">{config.assistantName ?? character.name}</div>
               <div className="nexa-header__status">{t(locale, "online")}</div>
             </div>
             <div className="nexa-header__actions">
-              <button className="nexa-iconbtn" aria-label={t(locale, "close")} onClick={() => setOpen(false)}>✕</button>
+              <button className="nexa-iconbtn" ref={closeRef} aria-label={t(locale, "close")} onClick={closePanel}>✕</button>
             </div>
           </div>
 
@@ -228,8 +261,8 @@ export function Widget({ config }: WidgetProps) {
         </div>
       )}
 
-      <button className="nexa-launcher" onClick={() => (open ? setOpen(false) : openPanel())} aria-label={config.assistantName ?? character.name}>
-        <CharacterSVG character={character} state={open ? "idle" : animState} size={40} reducedMotion={reducedMotion} />
+      <button ref={launcherRef} className="nexa-launcher" onClick={() => (open ? closePanel() : openPanel())} aria-label={config.assistantName ?? character.name}>
+        <CharacterAvatar character={character} state={open ? "idle" : animState} size={62} reducedMotion={reducedMotion} />
       </button>
     </div>
   );

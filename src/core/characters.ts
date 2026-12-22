@@ -1,8 +1,7 @@
 import type { CharacterDefinition, CharacterId } from "./types";
 
-// Ten distinct character definitions. Visual shape comes from CharacterSVG.tsx,
-// driven by `style` + `palette` here so each character is genuinely different
-// (silhouette, proportions and motion), not a recolour of one template.
+// Ten distinct character definitions. Each id has its own artwork in rig/humans.tsx or
+// rig/beings.tsx; colours are derived from `palette` here.
 export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
   alex: {
     id: "alex",
@@ -60,7 +59,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     role: "Futuristic intelligent robot",
     personality: "Analytical, direct, dry humour.",
     style: "robot",
-    palette: { primary: "#3A4A5C", secondary: "#101418", accent: "#5FD4FF", glow: "#5FD4FF" },
+    palette: { primary: "#3A4A5C", secondary: "#101418", accent: "#5FD4FF", glow: "#5FD4FF", cue: "#2A9FD0" },
     defaultTone: "futuristic",
     voiceHint: "Synthesised, clipped, slight metallic timbre.",
   },
@@ -70,7 +69,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     role: "Floating digital intelligence",
     personality: "Serene, ambient, orbiting motion.",
     style: "floating",
-    palette: { primary: "#6C4FD6", secondary: "#0D0B1A", accent: "#9B7BFF", glow: "#B79CFF" },
+    palette: { primary: "#6C4FD6", secondary: "#0D0B1A", accent: "#9B7BFF", glow: "#B79CFF", cue: "#8566E8" },
     defaultTone: "futuristic",
     voiceHint: "Airy, reverberant, unhurried.",
   },
@@ -80,7 +79,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     role: "Playful technology companion",
     personality: "Curious, bouncy, mischievous.",
     style: "fictional-tech",
-    palette: { primary: "#FFC93C", secondary: "#2E2E3A", accent: "#FF6F91", glow: "#FFD966" },
+    palette: { primary: "#FFC93C", secondary: "#2E2E3A", accent: "#FF6F91", glow: "#FFD966", cue: "#7355DB" },
     defaultTone: "playful",
     voiceHint: "High-pitched, chirpy, short bursts.",
   },
@@ -90,7 +89,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     role: "Minimalistic futuristic humanoid",
     personality: "Quiet, economical, deliberate.",
     style: "humanoid",
-    palette: { primary: "#E4E7EB", secondary: "#15181C", accent: "#7FA7C9", glow: "#BFD6E8" },
+    palette: { primary: "#E4E7EB", secondary: "#15181C", accent: "#7FA7C9", glow: "#BFD6E8", cue: "#3F5F7D" },
     defaultTone: "calm",
     voiceHint: "Flat affect, precise diction, low volume.",
   },
@@ -100,7 +99,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     role: "Friendly magical creature",
     personality: "Whimsical, gentle, glowing when happy.",
     style: "creature",
-    palette: { primary: "#7ED6A5", secondary: "#FFF7E0", accent: "#FFD166", glow: "#B6F2D1" },
+    palette: { primary: "#7ED6A5", secondary: "#FFF7E0", accent: "#FFD166", glow: "#B6F2D1", cue: "#1F8F83" },
     defaultTone: "playful",
     voiceHint: "Soft, musical, small laughs.",
   },

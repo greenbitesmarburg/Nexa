@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import type { AnimationState, BehaviourRule } from "../../core/types";
 import type { NexaStore } from "../../intelligence/store";
 
-const ANIMATIONS: AnimationState[] = ["speaking", "happy", "empathy", "apologising", "celebrating", "uncertain", "gesture"];
+const ANIMATIONS: AnimationState[] = ["speaking", "happy", "empathy", "apologising", "success", "celebrating", "uncertain", "gesture", "recommending", "searching"];
 
 function uid() {
   return `r_${Math.random().toString(36).slice(2, 9)}`;

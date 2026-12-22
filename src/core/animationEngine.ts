@@ -2,22 +2,26 @@ import type { AnimationState } from "./types";
 
 type Listener = (state: AnimationState) => void;
 
-const VALID_TRANSITIONS: Record<AnimationState, AnimationState[]> = {
-  entering: ["idle", "greeting"],
-  idle: ["greeting", "listening", "thinking", "speaking", "gesture", "loading", "exiting", "idle"],
-  greeting: ["idle", "listening"],
-  listening: ["thinking", "idle", "loading"],
-  thinking: ["speaking", "loading", "uncertain", "idle"],
-  loading: ["speaking", "thinking", "idle"],
-  speaking: ["idle", "happy", "empathy", "apologising", "celebrating", "gesture", "listening"],
-  gesture: ["idle", "speaking"],
-  happy: ["idle", "celebrating", "speaking"],
-  celebrating: ["happy", "idle"],
-  empathy: ["apologising", "idle", "speaking"],
-  uncertain: ["idle", "apologising", "speaking"],
-  apologising: ["idle", "speaking"],
-  exiting: ["idle"],
-};
+export const ANIMATION_STATES: AnimationState[] = [
+  "entering", "idle", "greeting", "listening", "thinking", "searching", "loading", "speaking", "gesture",
+  "recommending", "happy", "success", "celebrating", "empathy", "uncertain", "apologising", "exiting",
+];
+
+/**
+ * Any reaction may follow any other: replies and host events (an order completing while the
+ * character is idle) decide what plays, and poses ease between each other. The one restriction
+ * is that a character on its way out can only come back in.
+ */
+function canTransition(from: AnimationState, to: AnimationState): boolean {
+  // Replies can come from a host's own backend, so an unknown name is possible at runtime.
+  if (!ANIMATION_STATES.includes(to)) return false;
+  return from !== "exiting" || to === "entering" || to === "idle" || to === "greeting";
+}
+
+/** How long to hold a reply's animation: roughly as long as the text takes to read. */
+export function holdForText(text: string): number {
+  return Math.min(6000, Math.max(1800, text.length * 45));
+}
 
 /**
  * Minimal finite-state machine driving character animation. Deliberately
@@ -46,8 +50,7 @@ export class AnimationEngine {
   /** Request a transition. Invalid transitions fall back to "idle" rather than throwing,
    * so a bad call from the intelligence layer never freezes the character. */
   transition(next: AnimationState, holdMs?: number) {
-    const allowed = VALID_TRANSITIONS[this.state]?.includes(next) || next === "idle";
-    const target = allowed ? next : "idle";
+    const target = canTransition(this.state, next) ? next : "idle";
     this.state = target;
     for (const fn of this.listeners) fn(target);
 
@@ -89,7 +92,7 @@ export function animationForReplyKind(
     case "uncertain":
       return "uncertain";
     case "searching":
-      return "loading";
+      return "searching";
     case "answer":
       return "speaking";
     default:

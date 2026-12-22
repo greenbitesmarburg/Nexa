@@ -14,6 +14,9 @@ export type AnimationState =
   | "apologising"
   | "celebrating"
   | "loading"
+  | "searching"
+  | "recommending"
+  | "success"
   | "exiting";
 
 export type CharacterId =
@@ -34,6 +37,10 @@ export interface CharacterPalette {
   accent: string;
   skin?: string;
   glow?: string;
+  /** Hair or fur; falls back to the artwork default. */
+  hair?: string;
+  /** Colour of thought bubbles, spinners and similar cues; defaults to primary. */
+  cue?: string;
 }
 
 export interface CharacterDefinition {

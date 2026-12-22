@@ -14,12 +14,13 @@ import type { NexaConfig } from "../core/types";
 // Bundled as raw text (see scripts/build-widget.mjs) and injected manually —
 // the IIFE build has no CSS loader to apply an import's side effect for us.
 import widgetCss from "./widget.css";
+import characterCss from "../core/character.css";
 
 function injectStyles() {
   if (document.getElementById("nexa-widget-styles")) return;
   const style = document.createElement("style");
   style.id = "nexa-widget-styles";
-  style.textContent = widgetCss;
+  style.textContent = widgetCss + characterCss;
   document.head.appendChild(style);
 }
 
