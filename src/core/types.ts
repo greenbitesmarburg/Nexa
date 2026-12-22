@@ -101,6 +101,14 @@ export interface NexaConfig {
   greeting?: Record<Locale, string>;
   suggestedQuestions?: Record<Locale, string[]>;
   reducedMotion?: "auto" | "always" | "never";
+  /** Spoken replies (Web Speech API) by default only use an on-device
+   * voice, so visitor text never leaves their browser. Some browsers
+   * (Chrome) also offer network voices (e.g. "Google ...") that sound
+   * more natural but send the text to that voice provider's servers to
+   * synthesise it — set true to allow picking one of those when it's the
+   * best match for the language. Off by default for privacy; turning it
+   * on is a tenant/admin choice, not something the widget assumes. */
+  allowRemoteVoice?: boolean;
   supabaseUrl?: string;
   /** The project's publishable key (sb_publishable_...). Safe in public code.
    * A legacy anon key also works until Supabase retires them at the end of 2026. */

@@ -22,12 +22,29 @@ interface NexaConfig {
   greeting?: Record<Locale, string>;
   suggestedQuestions?: Record<Locale, string[]>;
   reducedMotion?: "auto" | "always" | "never"; // default "auto" (follows OS)
+  allowRemoteVoice?: boolean;        // default false (privacy) — see "Voice output" below
   supabaseUrl?: string;
   supabaseAnonKey?: string;          // the publishable key; omit both to run on localStorage only
   intelligenceMode?: "local" | "self-hosted" | "external"; // "local" always works; the other two route through aiProvider.endpoint (see IntelligenceRouter)
   aiProvider?: { kind: "ollama" | "claude" | "openai" | "gemini" | "custom"; endpoint?: string; model?: string };
 }
 ```
+
+## Voice output
+
+Spoken replies use the browser's own Web Speech API (`speechSynthesis`), muted
+by default. Rather than let the browser/OS pick an arbitrary voice for the
+language (often a compact, robotic-sounding one), the widget picks the best
+voice the visitor's browser already has: any voice a vendor tags
+enhanced/neural/natural/premium, else any other on-device voice for that
+language. **By default it only ever considers on-device voices** — some
+browsers (Chrome) also list network-backed voices for the same language (e.g.
+"Google ...", `localService: false`), which usually sound more natural still,
+but using one sends the visitor's spoken reply text to that voice provider's
+servers to synthesise. Set `allowRemoteVoice: true` to let the widget pick one
+of those when it's the best match, as an explicit, informed choice by whoever
+configures the tenant — never assumed by the widget itself. No visitor text is
+sent anywhere for speech output unless this is turned on.
 
 ## Single-script entry (`src/widget/embed.ts` → `dist/nexa-widget.js`)
 

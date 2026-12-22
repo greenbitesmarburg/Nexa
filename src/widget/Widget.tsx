@@ -68,7 +68,7 @@ export function Widget({ config }: WidgetProps) {
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
 
   const speechIn = useSpeechInput(locale, (text) => send(text));
-  const speechOut = useSpeechOutput();
+  const speechOut = useSpeechOutput(config.allowRemoteVoice ?? false);
 
   const store = useMemo(() => new WidgetStore(config), [config.tenantId, config.supabaseUrl, config.supabaseAnonKey]);
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
