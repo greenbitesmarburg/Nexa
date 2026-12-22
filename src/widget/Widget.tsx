@@ -97,6 +97,11 @@ export function Widget({ config }: WidgetProps) {
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
   const [router, setRouter] = useState<IntelligenceRouter | null>(null);
   const [actions, setActions] = useState<ActionDefinition[]>([]);
+  // Response Builder's saved greeting (nexa_response_config.greetings) already
+  // drove the engine's own "hi"-triggered reply; the panel-open welcome
+  // bubble below used to read only the embed's static config.greeting and
+  // never this saved value, so a greeting change there didn't show up here.
+  const [greetings, setGreetings] = useState<Record<string, string> | undefined>(config.greeting);
 
   useEffect(() => {
     const unsub = engine.subscribe(setAnimState);
@@ -125,6 +130,7 @@ export function Widget({ config }: WidgetProps) {
         position: respCfg.position ?? a.position,
         allowRemoteVoice: respCfg.allowRemoteVoice ?? a.allowRemoteVoice,
       }));
+      setGreetings(respCfg.greetings);
       // Only adopt the saved default language if the visitor hasn't already
       // switched locale themselves since the widget mounted.
       if (respCfg.defaultLanguage && respCfg.defaultLanguage !== initialDefaultLanguage.current) {
@@ -205,7 +211,7 @@ export function Widget({ config }: WidgetProps) {
     setOpen(true);
     engine.transition("greeting", 2400);
     if (messages.length === 0) {
-      const greetText = config.greeting?.[locale] ?? (locale === "de" ? `Hallo, ich bin ${appearance.assistantName ?? character.name}!` : `Hi, I'm ${appearance.assistantName ?? character.name}!`);
+      const greetText = greetings?.[locale] ?? (locale === "de" ? `Hallo, ich bin ${appearance.assistantName ?? character.name}!` : `Hi, I'm ${appearance.assistantName ?? character.name}!`);
       setMessages([{ id: uid(), role: "assistant", text: greetText, createdAt: new Date().toISOString() }]);
     }
   }

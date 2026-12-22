@@ -294,7 +294,16 @@ test("the real admin store works end to end for a signed-in administrator", asyn
   // language to localStorage only, so a saved change never reached the
   // widget (found on a live trial) — this is the read-modify-write round
   // trip it now does, checked end to end through to what a visitor loads.
-  await store.setResponseConfig({ ...cfg, character: "nova", assistantName: "Nova", brandColor: "#FF8800", theme: "dark", defaultLanguage: "de" });
+  await store.setResponseConfig({
+    ...cfg,
+    character: "nova",
+    assistantName: "Nova",
+    brandColor: "#FF8800",
+    theme: "dark",
+    defaultLanguage: "de",
+    position: "bottom-left",
+    allowRemoteVoice: true,
+  });
   const { WidgetStore: WS } = await load("src/intelligence/widgetStore.ts");
   const published = await new WS({ tenantId: "acme", supabaseUrl: s.url, supabaseAnonKey: PUBLISHABLE }).load();
   assert.equal(published.responseConfig.character, "nova");
@@ -302,6 +311,8 @@ test("the real admin store works end to end for a signed-in administrator", asyn
   assert.equal(published.responseConfig.brandColor, "#FF8800");
   assert.equal(published.responseConfig.theme, "dark");
   assert.equal(published.responseConfig.defaultLanguage, "de");
+  assert.equal(published.responseConfig.position, "bottom-left");
+  assert.equal(published.responseConfig.allowRemoteVoice, true);
   // Restore, so the widget-store test above keeps seeing the fixture's defaults.
   await store.setResponseConfig(cfg);
   assert.ok((await store.listActions()).length >= 4 && (await store.listRules()).length >= 3);
