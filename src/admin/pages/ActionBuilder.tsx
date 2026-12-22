@@ -16,7 +16,12 @@ function uid() {
  */
 export function ActionBuilder({ store, tenantId }: { store: NexaStore; tenantId: string }) {
   const [actions, setActions] = useState<ActionDefinition[]>([]);
-  const [draft, setDraft] = useState({ name: "", kind: "link" as ActionDefinition["kind"], url: "", requiresConfirmation: true });
+  const [draft, setDraft] = useState({
+    name: { en: "", de: "" } as Record<string, string>,
+    kind: "link" as ActionDefinition["kind"],
+    url: "",
+    requiresConfirmation: true,
+  });
 
   async function refresh() {
     setActions(await store.listActions());
@@ -26,17 +31,19 @@ export function ActionBuilder({ store, tenantId }: { store: NexaStore; tenantId:
   }, [store]);
 
   async function add() {
-    if (!draft.name.trim()) return;
+    if (!draft.name.en.trim()) return;
     const action: ActionDefinition = {
       id: uid(),
       tenantId,
-      name: draft.name,
+      // Falls back to the English label for a language left blank, same as
+      // the widget does at render time (see Widget.tsx's `localized`).
+      name: Object.fromEntries(Object.entries(draft.name).filter(([, v]) => v.trim())),
       kind: draft.kind,
       requiresConfirmation: draft.requiresConfirmation,
       config: { url: draft.url },
     };
     await store.upsertAction(action);
-    setDraft({ name: "", kind: "link", url: "", requiresConfirmation: true });
+    setDraft({ name: { en: "", de: "" }, kind: "link", url: "", requiresConfirmation: true });
     refresh();
   }
 
@@ -45,10 +52,17 @@ export function ActionBuilder({ store, tenantId }: { store: NexaStore; tenantId:
       <h2>Action Builder</h2>
       <div className="admin-card">
         <div className="admin-label" style={{ marginBottom: 8 }}>New action</div>
-        <div className="form-field">
-          <label>Button label</label>
-          <input className="admin-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="View our menu" />
-        </div>
+        {(["en", "de"] as const).map((loc) => (
+          <div className="form-field" key={loc}>
+            <label>Button label ({loc.toUpperCase()}){loc === "en" && " *"}</label>
+            <input
+              className="admin-input"
+              value={draft.name[loc] ?? ""}
+              onChange={(e) => setDraft({ ...draft, name: { ...draft.name, [loc]: e.target.value } })}
+              placeholder={loc === "en" ? "View our menu" : "Unsere Speisekarte ansehen"}
+            />
+          </div>
+        ))}
         <div className="admin-row">
           <div className="form-field" style={{ flex: 1 }}>
             <label>Kind</label>
@@ -74,7 +88,7 @@ export function ActionBuilder({ store, tenantId }: { store: NexaStore; tenantId:
           <tbody>
             {actions.map((a) => (
               <tr key={a.id}>
-                <td>{a.name}</td>
+                <td>{a.name.en ?? Object.values(a.name)[0]}</td>
                 <td><span className="admin-badge">{a.kind}</span></td>
                 <td>{a.requiresConfirmation ? "required" : "not required"}</td>
               </tr>

@@ -171,7 +171,9 @@ export interface BehaviourRule {
 export interface ActionDefinition {
   id: string;
   tenantId: string;
-  name: string;
+  /** Per-locale chip label, same shape as QuickAction.label — see
+   * supabase/migrations/0003_localized_action_names.sql. */
+  name: Record<Locale, string>;
   kind: "navigate" | "link" | "form" | "webhook" | "custom";
   requiresConfirmation: boolean;
   config: Record<string, unknown>;

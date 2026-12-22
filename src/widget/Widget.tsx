@@ -10,6 +10,7 @@ import { WidgetStore, type WidgetData } from "../intelligence/widgetStore";
 import { executeAction } from "../intelligence/actions";
 import { t } from "./i18n";
 import { useSpeechInput, useSpeechOutput } from "./useSpeech";
+import { MicIcon, MicListeningIcon, SpeakerIcon, SpeakerMutedIcon } from "./icons";
 
 export interface WidgetProps {
   config: NexaConfig;
@@ -17,6 +18,13 @@ export interface WidgetProps {
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
+}
+
+/** Picks the current-locale label from a Record<Locale,string>, falling
+ * back to English then to whatever locale was actually provided, so an
+ * action configured in only one language still shows something. */
+function localized(map: Record<string, string>, locale: Locale): string {
+  return map[locale] ?? map.en ?? Object.values(map)[0] ?? "";
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -54,6 +62,7 @@ export function Widget({ config }: WidgetProps) {
   const [isTyping, setIsTyping] = useState(false);
   const [animState, setAnimState] = useState<AnimationState>("entering");
   const [pendingAction, setPendingAction] = useState<ActionDefinition | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<string | undefined>(undefined);
   const osReducedMotion = usePrefersReducedMotion();
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
@@ -128,6 +137,14 @@ export function Widget({ config }: WidgetProps) {
     if (speechIn.listening) engine.transition("listening");
     else if (engine.getState() === "listening" && !isTyping) engine.transition("idle");
   }, [speechIn.listening]);
+
+  // A new message (or the typing indicator appearing) can land below the
+  // fold once an action-chip row or pending-confirmation bubble has pushed
+  // the message list past one screen — scroll it into view so a reply
+  // never sits hidden above the fold.
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, isTyping, pendingAction]);
 
   function closePanel() {
     if (closing) return;
@@ -225,7 +242,7 @@ export function Widget({ config }: WidgetProps) {
                   aria-label={t(locale, speechOut.muted ? "unmute" : "mute")}
                   onClick={() => speechOut.setMuted((m) => !m)}
                 >
-                  {speechOut.muted ? "🔇" : "🔊"}
+                  {speechOut.muted ? <SpeakerMutedIcon /> : <SpeakerIcon />}
                 </button>
               )}
               <button className="nexa-iconbtn" ref={closeRef} aria-label={t(locale, "close")} onClick={closePanel}>✕</button>
@@ -243,13 +260,16 @@ export function Widget({ config }: WidgetProps) {
             )}
             {pendingAction && (
               <div className="nexa-bubble nexa-bubble--assistant">
-                {locale === "de" ? `"${pendingAction.name}" ausführen?` : `Go ahead with "${pendingAction.name}"?`}
+                {locale === "de"
+                  ? `"${localized(pendingAction.name, locale)}" ausführen?`
+                  : `Go ahead with "${localized(pendingAction.name, locale)}"?`}
                 <div className="nexa-quickactions" style={{ padding: "8px 0 0" }}>
                   <button className="nexa-chip" onClick={() => doRunAction(pendingAction)}>{locale === "de" ? "Ja" : "Yes"}</button>
                   <button className="nexa-chip" onClick={() => setPendingAction(null)}>{locale === "de" ? "Abbrechen" : "Cancel"}</button>
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {suggested.length > 0 && messages.length <= 1 && (
@@ -260,10 +280,10 @@ export function Widget({ config }: WidgetProps) {
             </div>
           )}
 
-          {actions.length > 0 && (
+          {actions.length > 0 && messages.length <= 1 && (
             <div className="nexa-quickactions">
               {actions.map((a) => (
-                <button key={a.id} className="nexa-chip" onClick={() => runAction(a)}>{a.name}</button>
+                <button key={a.id} className="nexa-chip" onClick={() => runAction(a)}>{localized(a.name, locale)}</button>
               ))}
             </div>
           )}
@@ -290,7 +310,7 @@ export function Widget({ config }: WidgetProps) {
                 aria-pressed={speechIn.listening}
                 onClick={() => (speechIn.listening ? speechIn.stop() : speechIn.start())}
               >
-                {speechIn.listening ? "🔴" : "🎤"}
+                {speechIn.listening ? <MicListeningIcon /> : <MicIcon />}
               </button>
             )}
             <button className="nexa-sendbtn" type="submit" disabled={!input.trim()} aria-label={t(locale, "send")}>➤</button>
