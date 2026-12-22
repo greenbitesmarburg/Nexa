@@ -211,6 +211,26 @@ timing data or a dedicated lip-sync library, neither of which is wired up.
   and re-verified with the same seeded data. Thumbs-up/down satisfaction
   scoring is not implemented — there's no UI to submit it yet.
 
+- **AI provider adapters** (`supabase/functions/nexa-ai-proxy/index.ts`):
+  a reference backend for `aiProvider.endpoint` — Mode B (Ollama) and Mode C
+  (Claude/OpenAI/Gemini) were previously "bring your own backend" with no
+  example. This one does: reads the tenant's approved knowledge (service
+  role, same pattern as `nexa-auth`), builds a system prompt that tells the
+  model to answer only from those facts and say it isn't sure otherwise,
+  calls the selected provider, and returns the same
+  `{text, animation, confidence, escalate?}` shape the local engine returns.
+  Provider keys are Supabase secrets, never in the browser. **Not exercised
+  against real provider APIs in this project's own testing** — that would
+  spend the project's money — but each provider's response-field
+  extraction (`data.message.content` for Ollama, `data.content[0].text` for
+  Claude, etc.) was verified against realistic fixture JSON matching each
+  provider's documented response shape. Like `nexa-auth`, this Deno edge
+  function itself could not be run end-to-end in this environment (no Deno
+  runtime available) — deploy and smoke-test it against your own Supabase
+  project before relying on it in production. `IntelligenceRouter` now also
+  sends `tenantId` in its POST body so this adapter knows whose knowledge to
+  read.
+
 ## Testing performed this session
 
 - `tsc --noEmit` — passes, no type errors, after every change.

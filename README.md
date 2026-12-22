@@ -103,9 +103,14 @@ own knowledge base.
   synonym entry or a true embedding model, which is out of scope for a
   dependency-free local mode.
 - Voice input/output (UI has a mute toggle; no TTS/STT provider wired).
-- Direct Ollama/Claude/OpenAI/Gemini calls — `IntelligenceRouter` can route
-  to a host-configured backend endpoint instead (Mode B/C), but that
-  endpoint is the host's own server, not something this repo calls directly.
+- Direct Ollama/Claude/OpenAI/Gemini calls from the browser — `IntelligenceRouter`
+  routes to a host-configured backend endpoint instead (Mode B/C). A
+  reference backend for that endpoint is now included
+  (`supabase/functions/nexa-ai-proxy`), grounding each provider in the
+  tenant's approved knowledge so it can't invent answers — but it hasn't
+  been run against real provider APIs or a real Deno runtime in this
+  project's own testing (see IMPLEMENTATION.md); deploy and smoke-test it
+  yourself before relying on it.
 - `form`/`custom` actions — `navigate`, `link` and `webhook` are implemented.
 - Conversation analytics: Overview and Conversation Management now read real
   logged turns (volume, escalation rate, top questions, unanswered

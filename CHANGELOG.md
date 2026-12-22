@@ -5,6 +5,15 @@ All notable changes to NEXA are recorded here, newest first.
 ## [Unreleased] — Phase 2 continued
 
 ### Added
+- `supabase/functions/nexa-ai-proxy` — a reference backend for Mode B/C
+  (`aiProvider.endpoint`), grounding Ollama/Claude/OpenAI/Gemini in the
+  tenant's approved knowledge so the model can't invent answers. Provider
+  keys stay server-side as Supabase secrets. Each provider's response-field
+  extraction was verified against realistic fixture JSON; the function
+  itself wasn't run against real provider APIs (cost) or a live Deno
+  runtime (none available in this environment) — deploy and smoke-test
+  before production use. `IntelligenceRouter` now sends `tenantId` so this
+  adapter knows whose knowledge base to read.
 - Local lexical-semantic retrieval layer in `LocalIntelligenceEngine`,
   blended with the existing Fuse fuzzy matching — closes the paraphrase gap
   (0.34 → 0.85 confidence on the test case from last session) without a
