@@ -76,7 +76,6 @@ function autoInit() {
     position: (el.dataset.position as NexaConfig["position"]) ?? "bottom-right",
     supabaseUrl: el.dataset.supabaseUrl,
     supabaseAnonKey: el.dataset.supabaseAnonKey,
-    widgetKey: el.dataset.widgetKey,
     intelligenceMode: "local",
   };
   init(config);

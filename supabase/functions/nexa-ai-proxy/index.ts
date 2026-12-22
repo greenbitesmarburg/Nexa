@@ -1,39 +1,25 @@
-// NEXA Mode B/C provider adapter — a REFERENCE implementation of the
-// backend `IntelligenceRouter.respond()` posts to as `aiProvider.endpoint`.
+// NEXA Mode B/C provider adapter: the backend that `aiProvider.endpoint` points
+// at. It holds the provider keys, grounds the model in the tenant's approved
+// knowledge, and returns the same `{ text, animation, confidence, escalate? }`
+// shape as the local engine.
 //
-// Why this exists as a server-side function and not client code: a browser
-// bundle must never hold a provider API key (Ollama excepted, since a
-// self-hosted Ollama instance usually needs no key). This function holds
-// the keys as Supabase secrets, grounds the model in the tenant's own
-// approved knowledge base so it can't invent answers, and returns the same
-// `{ text, animation, confidence, escalate?, sourceIds? }` shape the local
-// engine returns — so the widget treats both the same way.
+// Public: visitors call it, so nothing that costs money is up to the caller.
+// Provider, model and daily limit come from the tenant's row in nexa_tenants
+// (ai_provider, ai_model, ai_daily_limit), and it is off until ai_provider is
+// set. Any provider, model or endpoint in the request is ignored.
 //
-// Deploy: supabase functions deploy nexa-ai-proxy
-// Required secrets, only for the providers you actually use:
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — to read the tenant's approved
-//     knowledge (service role: this reads across the RLS boundary on
-//     purpose, the same way nexa-auth does, because the tenant is already
-//     authenticated by the time this runs).
-//   For "claude": ANTHROPIC_API_KEY
-//   For "openai": OPENAI_API_KEY
-//   For "gemini": GEMINI_API_KEY
-//   For "ollama": OLLAMA_URL (e.g. http://localhost:11434 or your host's
-//     address) — no key, since Ollama is self-hosted.
+// Deploy: supabase functions deploy nexa-ai-proxy --no-verify-jwt
+// Secrets, only for the provider you use: ANTHROPIC_API_KEY, OPENAI_API_KEY,
+// GEMINI_API_KEY, or OLLAMA_URL (an address the edge function can reach).
 //
-// This file is NOT exercised against real provider APIs in this project's
-// own testing (that would spend the project's money); it's tested with a
-// local stand-in HTTP server that mimics each provider's response shape,
-// to verify the request/response plumbing is correct. See IMPLEMENTATION.md
-// "Phase 2 additions" for how that was done.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+// Not run against real provider APIs in this project's own testing, since that
+// would spend money; tests use a stand-in server. See IMPLEMENTATION.md.
+import { db, HttpError, json, rateLimit, requireString, serve } from "../_shared/nexa.ts";
 
-interface ProxyRequest {
-  message: string;
-  locale: "en" | "de";
-  context?: { lastQuestion?: string };
-  provider: { kind: "ollama" | "claude" | "openai" | "gemini" | "custom"; endpoint?: string; model?: string };
-  tenantId: string; // the widget must send this — see note in router.ts below
+interface Tenant {
+  ai_provider: "ollama" | "claude" | "openai" | "gemini" | null;
+  ai_model: string | null;
+  ai_daily_limit: number;
 }
 
 const UNSURE_MARKERS = ["i don't know", "i'm not sure", "ich weiß nicht", "keine ahnung", "not sure"];
@@ -77,7 +63,7 @@ async function callOpenAI(apiKey: string, model: string, system: string, message
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: message }] }),
+    body: JSON.stringify({ model, max_tokens: 300, messages: [{ role: "system", content: system }, { role: "user", content: message }] }),
   });
   if (!res.ok) throw new Error(`OpenAI returned ${res.status}`);
   const data = await res.json();
@@ -86,13 +72,14 @@ async function callOpenAI(apiKey: string, model: string, system: string, message
 
 async function callGemini(apiKey: string, model: string, system: string, message: string): Promise<string> {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: message }] }],
+        generationConfig: { maxOutputTokens: 300 },
       }),
     }
   );
@@ -101,85 +88,53 @@ async function callGemini(apiKey: string, model: string, system: string, message
   return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 }
 
-Deno.serve(async (req) => {
-  const cors = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
+function secret(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
 
-  let body: ProxyRequest;
-  try {
-    body = await req.json();
-  } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400, headers: cors });
-  }
-  if (!body.message || !body.provider?.kind || !body.tenantId) {
-    return new Response(JSON.stringify({ error: "message, tenantId and provider.kind are required" }), { status: 400, headers: cors });
-  }
+serve(async (body, req) => {
+  const tenantId = requireString(body.tenantId, "tenantId", 63);
+  const message = requireString(body.message, "message", 1000);
+  const locale = body.locale === "de" ? "de" : "en";
+  const filter = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  let knowledge: { question: string; answer: string }[] = [];
-  if (supabaseUrl && serviceRoleKey) {
-    const admin = createClient(supabaseUrl, serviceRoleKey);
-    const { data } = await admin
-      .from("nexa_knowledge_items")
-      .select("question, answer")
-      .eq("tenant_id", body.tenantId)
-      .eq("status", "approved")
-      .limit(200);
-    knowledge = data ?? [];
-  }
+  const [tenant] = await db<Tenant[]>(`nexa_tenants?select=ai_provider,ai_model,ai_daily_limit&widget_enabled=is.true&${filter}`);
+  if (!tenant?.ai_provider) throw new HttpError(403, "AI answers are not enabled for this assistant");
+  await rateLimit(req, { tenantId, scope: "ai", callerPerMinute: 10, tenantLimit: tenant.ai_daily_limit, tenantWindowSeconds: 86400 });
 
-  const system = systemPrompt(body.locale, knowledge);
+  const knowledge = await db<{ question: string; answer: string }[]>(
+    `nexa_knowledge_items?select=question,answer&status=eq.approved&limit=200&${filter}`,
+  );
+  const system = systemPrompt(locale, knowledge);
+  const model = tenant.ai_model;
   let text: string;
   try {
-    switch (body.provider.kind) {
-      case "ollama": {
-        const endpoint = body.provider.endpoint ?? Deno.env.get("OLLAMA_URL");
-        if (!endpoint) throw new Error("No Ollama endpoint configured (provider.endpoint or OLLAMA_URL)");
-        text = await callOllama(endpoint, body.provider.model ?? "llama3", system, body.message);
+    switch (tenant.ai_provider) {
+      case "ollama":
+        text = await callOllama(secret("OLLAMA_URL"), model ?? "llama3", system, message);
         break;
-      }
-      case "claude": {
-        const key = Deno.env.get("ANTHROPIC_API_KEY");
-        if (!key) throw new Error("ANTHROPIC_API_KEY is not set");
-        text = await callClaude(key, body.provider.model ?? "claude-sonnet-5", system, body.message);
+      case "claude":
+        text = await callClaude(secret("ANTHROPIC_API_KEY"), model ?? "claude-sonnet-5", system, message);
         break;
-      }
-      case "openai": {
-        const key = Deno.env.get("OPENAI_API_KEY");
-        if (!key) throw new Error("OPENAI_API_KEY is not set");
-        text = await callOpenAI(key, body.provider.model ?? "gpt-4o-mini", system, body.message);
+      case "openai":
+        text = await callOpenAI(secret("OPENAI_API_KEY"), model ?? "gpt-4o-mini", system, message);
         break;
-      }
-      case "gemini": {
-        const key = Deno.env.get("GEMINI_API_KEY");
-        if (!key) throw new Error("GEMINI_API_KEY is not set");
-        text = await callGemini(key, body.provider.model ?? "gemini-1.5-flash", system, body.message);
+      case "gemini":
+        text = await callGemini(secret("GEMINI_API_KEY"), model ?? "gemini-1.5-flash", system, message);
         break;
-      }
-      default:
-        return new Response(
-          JSON.stringify({ error: `provider.kind "${body.provider.kind}" has no server-side adapter here — bring your own endpoint` }),
-          { status: 501, headers: cors }
-        );
     }
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }), { status: 502, headers: cors });
+    console.error(e); // details stay in the function log
+    throw new HttpError(502, "The AI provider is unavailable");
   }
 
   const unsure = UNSURE_MARKERS.some((m) => text.toLowerCase().includes(m));
-  return new Response(
-    JSON.stringify({
-      text: text.trim(),
-      animation: unsure ? "uncertain" : "speaking",
-      confidence: unsure ? 0.2 : 0.8,
-      escalate: unsure,
-    }),
-    { headers: { ...cors, "content-type": "application/json" } }
-  );
+  return json({
+    text: text.trim(),
+    animation: unsure ? "uncertain" : "speaking",
+    confidence: unsure ? 0.2 : 0.8,
+    escalate: unsure,
+  });
 });

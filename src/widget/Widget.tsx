@@ -5,7 +5,8 @@ import { AnimationEngine, holdForText } from "../core/animationEngine";
 import type { ActionDefinition, AnimationState, AssistantReply, ConversationMessage, Locale, NexaConfig, QuickAction } from "../core/types";
 import { LocalIntelligenceEngine } from "../intelligence/localEngine";
 import { IntelligenceRouter } from "../intelligence/router";
-import { NexaStore } from "../intelligence/store";
+import { DEFAULT_RESPONSE_CONFIG } from "../intelligence/shared";
+import { WidgetStore, type WidgetData } from "../intelligence/widgetStore";
 import { executeAction } from "../intelligence/actions";
 import { t } from "./i18n";
 import { useSpeechInput, useSpeechOutput } from "./useSpeech";
@@ -53,7 +54,6 @@ export function Widget({ config }: WidgetProps) {
   const [isTyping, setIsTyping] = useState(false);
   const [animState, setAnimState] = useState<AnimationState>("entering");
   const [pendingAction, setPendingAction] = useState<ActionDefinition | null>(null);
-  const sessionId = useRef(uid());
   const lastQuestion = useRef<string | undefined>(undefined);
   const osReducedMotion = usePrefersReducedMotion();
   const reducedMotion = config.reducedMotion === "always" || (config.reducedMotion !== "never" && osReducedMotion);
@@ -61,7 +61,7 @@ export function Widget({ config }: WidgetProps) {
   const speechIn = useSpeechInput(locale, (text) => send(text));
   const speechOut = useSpeechOutput();
 
-  const store = useMemo(() => new NexaStore(config), [config.tenantId, config.supabaseUrl]);
+  const store = useMemo(() => new WidgetStore(config), [config.tenantId, config.supabaseUrl, config.supabaseAnonKey]);
   const engine = useMemo(() => new AnimationEngine({ reducedMotion }), [reducedMotion]);
   const [router, setRouter] = useState<IntelligenceRouter | null>(null);
   const [actions, setActions] = useState<ActionDefinition[]>([]);
@@ -74,12 +74,15 @@ export function Widget({ config }: WidgetProps) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [knowledge, rules, respCfg, actionList] = await Promise.all([
-        store.listKnowledge(),
-        store.listRules(),
-        store.getResponseConfig(),
-        store.listActions(),
-      ]);
+      let data: WidgetData;
+      try {
+        data = await store.load();
+      } catch (e) {
+        // Stay usable: with no content the assistant says it isn't sure and offers a person.
+        console.error("[NEXA]", e);
+        data = { knowledge: [], rules: [], actions: [], responseConfig: DEFAULT_RESPONSE_CONFIG };
+      }
+      const { knowledge, rules, actions: actionList, responseConfig: respCfg } = data;
       if (cancelled) return;
       const local = new LocalIntelligenceEngine(knowledge, rules, {
         greetingText: respCfg.greetings,
@@ -153,7 +156,7 @@ export function Widget({ config }: WidgetProps) {
     const userMsg: ConversationMessage = { id: uid(), role: "user", text, createdAt: new Date().toISOString() };
     setMessages((m) => [...m, userMsg]);
     setInput("");
-    store.logConversationTurn(sessionId.current, "user", text).catch(() => {});
+    store.logTurn("user", text).catch(() => {});
     engine.transition("listening");
     setIsTyping(true);
 
@@ -182,7 +185,7 @@ export function Widget({ config }: WidgetProps) {
       start: () => animation === "speaking" && engine.transition("speaking", 60000),
       end: () => engine.getState() === "speaking" && engine.transition("idle"),
     });
-    store.logConversationTurn(sessionId.current, "assistant", reply.text, { confidence: reply.confidence, escalate: reply.escalate }).catch(() => {});
+    store.logTurn("assistant", reply.text, { confidence: reply.confidence, escalate: reply.escalate }).catch(() => {});
   }
 
   async function runAction(action: ActionDefinition) {
@@ -195,7 +198,7 @@ export function Widget({ config }: WidgetProps) {
 
   async function doRunAction(action: ActionDefinition) {
     setPendingAction(null);
-    const result = await executeAction(action);
+    const result = await executeAction(action, {}, store.isRemote ? (a, p) => store.runWebhook(a, p) : undefined);
     engine.transition(result.ok ? "success" : "apologising", holdForText(result.message));
     setMessages((m) => [
       ...m,

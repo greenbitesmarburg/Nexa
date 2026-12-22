@@ -9,15 +9,15 @@ implemented vs. planned features.
 NexaConfig (per tenant)
    │
    ├─ Widget (src/widget) ── AnimationEngine (FSM) ── CharacterSVG (10 characters)
-   │        │
-   │        └─ LocalIntelligenceEngine (src/intelligence/localEngine.ts)
-   │                 │
-   │                 └─ NexaStore (src/intelligence/store.ts)
-   │                          │
-   │                          ├─ Supabase (if supabaseUrl/supabaseAnonKey set)
-   │                          └─ localStorage (demo/local fallback)
+   │        ├─ LocalIntelligenceEngine (src/intelligence/localEngine.ts)
+   │        └─ WidgetStore (src/intelligence/widgetStore.ts)
+   │                 ├─ Supabase, as a visitor: two database functions, nothing else
+   │                 └─ localStorage (demo/local fallback)
    │
-   └─ Admin dashboard (src/admin) ── same NexaStore, same tenant_id
+   └─ Admin dashboard (src/admin)
+            └─ NexaStore (src/intelligence/store.ts)
+                     ├─ Supabase, as a signed-in administrator, limited by RLS
+                     └─ localStorage (demo/local fallback)
 ```
 
 Every layer takes `tenantId` and reads/writes only that tenant's rows. There
@@ -36,11 +36,13 @@ if you need to unmount it.
 Import `NexaAssistant` from the `react.tsx` entry and render it once, high in
 your layout (it's `position: fixed`, so placement in the tree doesn't matter).
 Pass Supabase credentials from `NEXT_PUBLIC_*`/`VITE_*` env vars — they are
-the project's anon key, safe for the client, scoped by RLS.
+the project's URL and publishable key, which are safe in public code.
 
 ### Existing Supabase application
 Run `supabase/migrations/0001_init.sql` against your project. It only adds
-`nexa_*` tables, so it does not touch your existing schema. If you'd rather
+`nexa_*` objects and stops if one of those names is taken, so it does not touch
+your existing schema. Undo it with `supabase/rollback/0001_init.rollback.sql`
+(this deletes all NEXA data). If you'd rather
 isolate it fully, create a dedicated Supabase project for NEXA instead — the
 widget doesn't need to share a database with your main app.
 
@@ -56,7 +58,7 @@ router or global CSS reset beyond `admin.css` (which is scoped to
 
 ```tsx
 import { AdminApp } from "nexa/src/admin/App";
-<Route path="/nexa" element={<AdminApp tenantId={currentTenantId} />} />
+<Route path="/nexa" element={<AdminApp tenantId={currentTenantId} supabase={yourSupabaseClient} />} />
 ```
 
 The standalone build (`npm run build:admin` → `dist-admin/`) is for when you
@@ -134,15 +136,45 @@ a TTS provider that emits timing data.
 
 ## Security & tenant isolation — current state and gaps
 
-- Every table has `tenant_id` and RLS is **enabled**.
-- The shipped RLS policies in `0001_init.sql` are **open** (`using (true)`)
-  — fine for a single-tenant deployment or a demo, **not** safe as the only
-  protection in a real multi-tenant deployment where different clients share
-  one Supabase project. Before that: issue each tenant a signed JWT with a
-  `tenant_id` claim (Supabase Auth custom claims, or your own server-side
-  token issuer) and tighten the policies to
-  `using (tenant_id = auth.jwt() ->> 'tenant_id')`. This is flagged with a
-  `TODO` in the migration file, not silently left out.
+| Caller | Identity | Can do |
+|---|---|---|
+| Visitor | Publishable key, no token | Load published content (`nexa_widget_bootstrap`), append to a conversation (`nexa_log_message`). No privilege on any `nexa_` table. |
+| Signed-in customer of the host site | Host's own login | The same as a visitor. |
+| Viewer / editor / admin | Supabase Auth user listed in `nexa_admins` for the tenant | Viewer reads knowledge, rules, replies and conversations. Editor also changes the first three. Admin also manages actions and can delete conversations. |
+| Edge functions | Project secret key | Full access; each filters by tenant. |
+
+- **NEXA issues no tokens.** The earlier design signed its own `authenticated`
+  token for anyone holding the public widget key. That let a visitor read all
+  conversations, change knowledge and webhook addresses, and pass the host
+  site's own "signed-in users" rules. It also needed the legacy JWT secret,
+  which Supabase's current signing keys don't expose
+  ([docs](https://supabase.com/docs/guides/auth/signing-keys)). `nexa-auth`,
+  the widget key and migration 0002 are gone.
+- **Use publishable and secret keys.** Supabase's docs (read 2026-12-22) say the
+  legacy `anon` and `service_role` keys work until the end of 2026
+  ([docs](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
+- **Memberships are added in SQL only**, so no dashboard user can grant access.
+  A NEXA administrator is also an ordinary signed-in user of the host project
+  and has whatever the host gives any signed-in user.
+- **Rate limits** (per minute per address; whole assistant): messages 60; 5,000
+  an hour, plus 300 a day per conversation. Webhook actions 5; 300 an hour. AI
+  answers 10; `ai_daily_limit` a day. Addresses are stored as salted hashes and
+  removed after about two days. Loading published content is not limited.
+
+Known limits:
+- In local mode replies are produced in the browser, so a visitor can log a
+  false "assistant" line in their own conversation. Treat the log as unverified.
+- Published knowledge, enabled rules and the prohibited-topics list are public
+  by design: the widget answers from them in the browser.
+- On a self-hosted Supabase without Cloudflare, a caller can choose their own
+  `cf-connecting-ip`; make your proxy overwrite it. The whole-assistant limits
+  still apply.
+- `nexa-website-ingest` and `nexa-action` check an address before fetching it.
+  A host that changes its DNS in between could still slip through.
+- Webhook calls are not signed, so the receiver can't prove they came from NEXA.
+- The sign-in form has no password reset or two-factor step.
+- No audit log of administrator changes, automatic deletion of old
+  conversations, or consent prompt yet. Not reviewed for GDPR compliance.
 - Uploaded knowledge content is treated as data, never as instructions — the
   intelligence engine only ever returns the literal `answer` text from an
   approved item; it does not execute, interpret or template anything found
@@ -151,22 +183,7 @@ a TTS provider that emits timing data.
 
 ## Phase 2 additions
 
-- **Tenant auth / real RLS** (`supabase/migrations/0002_tenant_auth.sql`,
-  `supabase/functions/nexa-auth/index.ts`): Phase 1's RLS policies were open
-  (`using (true)`) — fine for one tenant or a demo, not real multi-tenant
-  isolation. 0002 adds a `nexa_tenants` table (per-tenant widget key, stored
-  hashed) and replaces the open policies with ones keyed off a `tenant_id`
-  JWT claim. The widget/admin exchange a tenant's widget key for a
-  short-lived (30 min) signed JWT via the `nexa-auth` edge function before
-  querying — a leaked widget key now exposes only that one tenant's data,
-  not every tenant's. **This is a breaking change** for anyone already on
-  migration 0001 with the open policies: apply 0002, deploy the edge
-  function, create each tenant's row, and add `widgetKey` to its config —
-  see that migration's "Creating a tenant" comment. Verified directly
-  against a local Postgres instance (not just read, reasoned about):
-  cross-tenant select/insert/update/delete all correctly blocked or
-  no-op'd, same-tenant access unaffected, and a missing/malformed JWT claim
-  fails safe (no rows) instead of raising an error.
+- **Database access**: replaced since; see "Security & tenant isolation" above.
 - **Mode B/C routing** (`src/intelligence/router.ts`): `IntelligenceRouter`
   picks local vs. a host-configured provider endpoint. It does NOT call
   Ollama/Claude/OpenAI/Gemini directly — a browser bundle must never hold a
@@ -209,7 +226,7 @@ a TTS provider that emits timing data.
   synonym or a true embedding model.
 - **Conversation analytics** (`NexaStore.listConversationTurns`, Overview
   and Conversation Management admin pages): reads back the turns
-  `logConversationTurn` already wrote (Supabase or localStorage), and
+  `WidgetStore.logTurn` already wrote (Supabase or localStorage), and
   computes conversation count, message volume, escalation rate, "answered
   without escalation" percentage, most-asked questions (grouped by exact
   text, not semantic clustering), and a list of unanswered customer
@@ -225,8 +242,8 @@ a TTS provider that emits timing data.
 - **AI provider adapters** (`supabase/functions/nexa-ai-proxy/index.ts`):
   a reference backend for `aiProvider.endpoint` — Mode B (Ollama) and Mode C
   (Claude/OpenAI/Gemini) were previously "bring your own backend" with no
-  example. This one does: reads the tenant's approved knowledge (service
-  role, same pattern as `nexa-auth`), builds a system prompt that tells the
+  example. This one does: reads the tenant's approved knowledge (with the
+  project's secret key), builds a system prompt that tells the
   model to answer only from those facts and say it isn't sure otherwise,
   calls the selected provider, and returns the same
   `{text, animation, confidence, escalate?}` shape the local engine returns.
@@ -235,12 +252,9 @@ a TTS provider that emits timing data.
   spend the project's money — but each provider's response-field
   extraction (`data.message.content` for Ollama, `data.content[0].text` for
   Claude, etc.) was verified against realistic fixture JSON matching each
-  provider's documented response shape. Like `nexa-auth`, this Deno edge
-  function itself could not be run end-to-end in this environment (no Deno
-  runtime available) — deploy and smoke-test it against your own Supabase
-  project before relying on it in production. `IntelligenceRouter` now also
-  sends `tenantId` in its POST body so this adapter knows whose knowledge to
-  read.
+  provider's documented response shape. The function itself runs in Deno in
+  `npm run test:security`, with a stand-in for Claude. Smoke-test it on your
+  own project before production.
 
 - **Voice input/output** (`src/widget/useSpeech.ts`): wraps the browser's
   native Web Speech API — `SpeechRecognition` for speech-to-text and
@@ -394,8 +408,17 @@ a TTS provider that emits timing data.
   and safely escalates for a loose paraphrase or an unrelated question);
   Phase 2's event-triggered rule, the action confirm/cancel/run flow, and
   that knowledge answering still works alongside both.
-- **Tenant isolation**: verified against a real local Postgres instance
-  (not simulated) — see "Phase 2 additions" above.
+- **Security** (`npm run test:security`, 25 tests): a real Postgres 16,
+  PostgREST 13 with ES256 signing keys, and the real edge functions in Deno,
+  attacked over HTTP on a database that also holds host tables, a host role
+  system and Supabase's broad default grants. Covers visitors, host customers,
+  host administrators, forged tokens, other tenants, all three roles, flooding,
+  internal-address fetching, AI cost abuse, install and rollback. The old
+  design was exploited on the same database first, to confirm the problem.
+  Also run in headless Chromium: widget answer, webhook action and logging;
+  dashboard sign-in, refusal, roles, approval, website import, sign-out.
+  Simulated, not real: Supabase's gateway, Auth server, DNS and outside sites.
+  Not yet run on a hosted Supabase project.
 - **Character redesign**: rendered frames of the states inspected for all 10
   characters at large and avatar size in headless Chromium; live widget run on
   desktop and an iPhone 13 profile (entrance, greeting, reply reactions, exit,

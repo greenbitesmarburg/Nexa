@@ -1,14 +1,15 @@
-// Fetches one approved page server-side and returns its visible text,
-// paragraph-split, for the Knowledge Centre to review like any other text
-// upload. Server-side on purpose: fetching an arbitrary URL from the
-// browser hits that site's CORS policy (most sites don't allow it); a
-// Supabase edge function has no such restriction. This does no AI
-// processing — no summarising, no rewriting, no paid API — purely HTML to
-// visible text, mirroring the honesty rule for OCR/transcription: it only
-// extracts, it doesn't understand.
+// Fetches one approved page server-side and returns its visible text for the
+// Knowledge Centre to review like any other upload. Server-side because most
+// sites don't let another site's browser code read them. It only extracts
+// text; there is no AI, summarising or rewriting.
 //
-// Deploy: supabase functions deploy nexa-website-ingest
-// Required secrets: none (makes a plain outbound fetch).
+// Administrators only: the caller must be signed in and be an editor or admin
+// of the tenant. Private and internal addresses are refused.
+//
+// Deploy: supabase functions deploy nexa-website-ingest --no-verify-jwt
+// Secrets: none to set.
+import { fetchPublic, HttpError, json, rateLimit, readLimited, requireAdmin, requireString, serve } from "../_shared/nexa.ts";
+
 const MAX_BYTES = 2_000_000; // 2MB cap — a knowledge source, not a full site mirror
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -32,62 +33,22 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-Deno.serve(async (req) => {
-  const cors = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "content-type, apikey",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
+serve(async (body, req) => {
+  const tenantId = requireString(body.tenantId, "tenantId", 63);
+  const userId = await requireAdmin(req, tenantId, ["editor", "admin"]);
+  const address = requireString(body.url, "url", 2000);
+  await rateLimit(req, { tenantId, scope: "ingest", caller: userId, callerPerMinute: 10, tenantLimit: 200, tenantWindowSeconds: 3600 });
 
-  let body: { url?: string; tenantId?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400, headers: cors });
-  }
-  if (!body.url) {
-    return new Response(JSON.stringify({ error: "url is required" }), { status: 400, headers: cors });
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(body.url);
-  } catch {
-    return new Response(JSON.stringify({ error: "Not a valid URL" }), { status: 400, headers: cors });
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return new Response(JSON.stringify({ error: "Only http(s) URLs are supported" }), { status: 400, headers: cors });
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(parsed.toString(), {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { "user-agent": "NexaKnowledgeIngest/1.0 (+admin-triggered)" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: `Could not fetch that page: ${String(e instanceof Error ? e.message : e)}` }), {
-      status: 502,
-      headers: cors,
-    });
-  }
-  if (!res.ok) {
-    return new Response(JSON.stringify({ error: `Page returned ${res.status}` }), { status: 502, headers: cors });
-  }
+  const { res, url } = await fetchPublic(
+    address,
+    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { "user-agent": "NexaKnowledgeIngest/1.0 (+admin-triggered)" } },
+    3,
+  );
+  if (!res.ok) throw new HttpError(502, `Page returned ${res.status}`);
   const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.includes("text/html")) {
-    return new Response(JSON.stringify({ error: `Expected an HTML page, got "${contentType}"` }), { status: 415, headers: cors });
-  }
+  if (!contentType.includes("text/html")) throw new HttpError(415, "That address is not an HTML page");
 
-  const html = (await res.text()).slice(0, MAX_BYTES);
-  const text = stripHtml(html);
-  if (!text) {
-    return new Response(JSON.stringify({ error: "No visible text found on that page" }), { status: 422, headers: cors });
-  }
-
-  return new Response(JSON.stringify({ text, sourceUrl: parsed.toString() }), {
-    headers: { ...cors, "content-type": "application/json" },
-  });
+  const text = stripHtml((await readLimited(res.body, MAX_BYTES)).text);
+  if (!text) throw new HttpError(422, "No visible text found on that page");
+  return json({ text, sourceUrl: url.toString() });
 });

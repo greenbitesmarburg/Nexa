@@ -1,0 +1,12 @@
+project_id = "nexa"
+
+# The platform's built-in check only understands the legacy JWT keys. Each
+# function checks its own caller instead; see the top of each index.ts.
+[functions.nexa-action]
+verify_jwt = false
+
+[functions.nexa-ai-proxy]
+verify_jwt = false
+
+[functions.nexa-website-ingest]
+verify_jwt = false

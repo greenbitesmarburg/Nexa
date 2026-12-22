@@ -23,11 +23,9 @@ interface NexaConfig {
   suggestedQuestions?: Record<Locale, string[]>;
   reducedMotion?: "auto" | "always" | "never"; // default "auto" (follows OS)
   supabaseUrl?: string;
-  supabaseAnonKey?: string;          // omit both to run on localStorage only
+  supabaseAnonKey?: string;          // the publishable key; omit both to run on localStorage only
   intelligenceMode?: "local" | "self-hosted" | "external"; // "local" always works; the other two route through aiProvider.endpoint (see IntelligenceRouter)
   aiProvider?: { kind: "ollama" | "claude" | "openai" | "gemini" | "custom"; endpoint?: string; model?: string };
-  widgetKey?: string;      // per-tenant key, exchanged for a short-lived JWT via authEndpoint — required once migration 0002 is applied
-  authEndpoint?: string;   // default `${supabaseUrl}/functions/v1/nexa-auth`
 }
 ```
 
@@ -106,49 +104,49 @@ const reply = await router.respond(query, locale, { lastQuestion });
 ## `executeAction` (`src/intelligence/actions.ts`)
 
 ```ts
-const result: ActionResult = await executeAction(action, payload);
+const result: ActionResult = await executeAction(action, payload, runWebhook?);
 // navigate → window.location.assign; link → window.open(..., "_blank", "noopener,noreferrer")
-// webhook → POST { actionId, tenantId, payload } to action.config.url, returns { ok, message, data }
+// navigate/link accept http(s), mailto, tel and relative addresses only
+// webhook → runWebhook(action, payload); posts directly to config.url only in local/demo mode
 // form / custom → { ok: false, message: '... needs a per-client adapter that is not implemented yet.' }
 ```
 
 The widget shows a confirm/cancel bubble before calling this when
 `action.requiresConfirmation` is true.
 
-## AI provider adapter (`supabase/functions/nexa-ai-proxy/index.ts`)
+## Edge functions (`supabase/functions/`)
 
-A reference backend to point `aiProvider.endpoint` at for Mode B/C. Reads
-the tenant's approved knowledge, grounds the model in it, and returns the
-same `AssistantReply`-shaped JSON `IntelligenceRouter` expects. Provider
-keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) are Supabase
-secrets; Ollama needs only `OLLAMA_URL` since it's self-hosted. Deploy with
-`supabase functions deploy nexa-ai-proxy`. `IntelligenceRouter` includes
-`tenantId` in its request body so this function knows whose knowledge to
-read.
+Deploy each with `--no-verify-jwt`: they check their own callers, because the
+platform's built-in check only understands the legacy keys. Supabase supplies the
+URL and secret key; there is nothing to configure except AI provider keys.
 
-## Website ingestion (`supabase/functions/nexa-website-ingest/index.ts`)
+| Function | Who may call | Does |
+|---|---|---|
+| `nexa-action` | Visitors, rate-limited | Runs a saved `webhook` action. `{ tenantId, actionId, payload?, confirmed }` → `{ ok: true }`. The address and the webhook's reply never reach the browser. |
+| `nexa-ai-proxy` | Visitors, rate-limited | Point `aiProvider.endpoint` here for Mode B/C. Provider, model and daily limit come from `nexa_tenants` (`ai_provider`, `ai_model`, `ai_daily_limit`), not from the request; off until `ai_provider` is set. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OLLAMA_URL`. |
+| `nexa-website-ingest` | Signed-in editors and admins | `{ tenantId, url }` → `{ text, sourceUrl }`. Text extraction only. Refuses private and internal addresses. |
+
+## `WidgetStore` (`src/intelligence/widgetStore.ts`)
+
+What the public widget uses. It calls two database functions with the
+publishable key and no user token.
 
 ```ts
-const { text, sourceUrl } = await store.callEdgeFunction<{ text: string; sourceUrl: string }>(
-  "nexa-website-ingest",
-  { url: "https://example.com/faq" }
-);
+const store = new WidgetStore({ tenantId, supabaseUrl, supabaseAnonKey });
+await store.load();                       // { knowledge, rules, actions, responseConfig }, published content only
+await store.logTurn("user" | "assistant", text, { confidence, escalate });
+await store.runWebhook(action, payload);  // through nexa-action
 ```
-
-Fetches the URL server-side (avoids the browser's CORS restrictions), strips
-`<script>`/`<style>`/comments and tags, decodes entities, and returns the
-visible text. No AI processing — extraction only. `NexaStore.callEdgeFunction`
-is a small generic helper for calling any deployed edge function under the
-current tenant.
 
 ## `NexaStore` (`src/intelligence/store.ts`)
 
-Tenant-scoped persistence, Supabase or localStorage depending on whether
+Admin dashboard only. Tenant-scoped persistence, Supabase or localStorage depending on whether
 `supabaseUrl`/`supabaseAnonKey` were supplied to its constructor. Supabase
 columns are snake_case; the store maps them to/from the camelCase types below.
 
 ```ts
-const store = new NexaStore({ tenantId, supabaseUrl, supabaseAnonKey, widgetKey, authEndpoint });
+const store = new NexaStore({ tenantId, supabaseUrl, supabaseAnonKey }); // or { tenantId, client }
+await store.getRole();              // "viewer" | "editor" | "admin" | null
 await store.listKnowledge();
 await store.upsertKnowledge([item]);
 await store.deleteKnowledge(id);
@@ -158,16 +156,11 @@ await store.listActions();
 await store.upsertAction(action);
 await store.getResponseConfig();
 await store.setResponseConfig(config);
-await store.logConversationTurn(sessionId, "user" | "assistant", text, meta?);
 await store.listConversationTurns(limit?); // newest-first, default limit 500 — backs admin analytics
 ```
 
-With `widgetKey` set, the store's first Supabase call POSTs
-`{tenantId, widgetKey}` to `authEndpoint` and uses the returned JWT for every
-subsequent request, so RLS's `nexa_current_tenant()` check passes. Without a
-`widgetKey`, it falls back to a bare anon-key client and logs a warning —
-only usable before migration 0002 is applied, since that migration removes
-the open `using (true)` policies.
+Requests run as the signed-in Supabase user; without a `nexa_admins` row for the
+tenant they return nothing.
 
 ## Knowledge parsers (`src/intelligence/knowledge.ts`)
 
@@ -219,5 +212,5 @@ interface AssistantReply {
 
 ## Admin dashboard
 
-`AdminApp({ tenantId })` — see `IMPLEMENTATION.md` → "Embedding the admin
+`AdminApp({ tenantId, supabase? })` — see `IMPLEMENTATION.md` → "Embedding the admin
 dashboard" for mounting it inside an existing app instead of standalone.

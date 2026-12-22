@@ -11,8 +11,7 @@ export function IntegrationCentre({ tenantId }: { tenantId: string }) {
   data-theme="light"
   data-position="bottom-right"
   data-supabase-url="https://YOUR-PROJECT.supabase.co"
-  data-supabase-anon-key="YOUR_ANON_KEY"
-  data-widget-key="YOUR_TENANT_WIDGET_KEY"
+  data-supabase-anon-key="YOUR_PUBLISHABLE_KEY"
 ></script>`;
 
   const reactSnippet = `import { NexaAssistant } from "@topintech/nexa-widget/react";
@@ -30,8 +29,7 @@ export default function Layout({ children }) {
           theme: "light",
           position: "bottom-right",
           supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-          supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-          widgetKey: process.env.NEXT_PUBLIC_NEXA_WIDGET_KEY,
+          supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
           intelligenceMode: "local",
         }}
       />
@@ -66,10 +64,11 @@ export default function Layout({ children }) {
       <div className="admin-card">
         <div className="admin-label">Existing Supabase app</div>
         <p style={{ color: "var(--muted)", fontSize: 13 }}>
-          Run <code>supabase/migrations/0001_init.sql</code> against your project (or a dedicated NEXA schema if
-          you'd rather not touch your app's tables), then use either snippet above with your project's URL and
-          anon key. Row-level security scopes every table to <code>tenant_id</code>, so this is safe to run
-          against a database your app already uses.
+          Run <code>supabase/migrations/0001_init.sql</code> against your project, add this assistant and its
+          administrators (the last lines of that file show how), then use either snippet above with your
+          project's URL and publishable key. Never use a secret key here. It only creates <code>nexa_</code>
+          tables and gives visitors no access to them directly, so your app's own tables and sign-in rules stay
+          as they are.
         </p>
       </div>
     </div>

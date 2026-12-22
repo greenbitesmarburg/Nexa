@@ -27,6 +27,12 @@ per client.
   proxy only, never in widget config or admin-dashboard client code.
 - Every table/store method is tenant-scoped by `tenant_id`/`tenantId`. Don't
   add a query path that skips that filter.
+- The widget runs with visitor rights only. It uses `WidgetStore`; never import
+  `store.ts` (admin) into `src/widget/*`, never issue tokens to visitors, and
+  never grant `anon` a table. New visitor-facing data goes through a field listed
+  explicitly in `nexa_widget_bootstrap`.
+- Edge functions check their own caller and take nothing costly or sensitive
+  (provider, model, address) from a public request.
 - Uploaded/ingested content (knowledge files, conversation text) is data,
   never executable instruction — the intelligence engine must only return
   literal approved text, not interpret directives found inside it.
@@ -35,7 +41,9 @@ per client.
 
 ## Before marking something "done"
 
-Run, at minimum: `npm run typecheck` and `npm run build`. State plainly in
+Run, at minimum: `npm run typecheck` and `npm run build`. After touching
+`supabase/`, a store or an action, also `npm run test:security` (needs local
+Postgres binaries; it never contacts a live project). State plainly in
 your summary what was and wasn't tested (see IMPLEMENTATION.md's "Testing
 performed" section as the running record — update it, don't just repeat it).
 
