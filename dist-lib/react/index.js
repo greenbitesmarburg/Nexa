@@ -111,7 +111,7 @@ const C = (e, t) => w(e, "#ffffff", t), b = (e, t) => w(e, "#1a1030", t);
 function S({ id: e, stops: t, a: s = [0, 0, 0, 1] }) {
   return /* @__PURE__ */ n("linearGradient", { id: e, x1: s[0], y1: s[1], x2: s[2], y2: s[3], children: t.map((r, i) => /* @__PURE__ */ n("stop", { offset: i / (t.length - 1), stopColor: r }, i)) });
 }
-function Y({ id: e, stops: t, c: s = [0.38, 0.3, 0.8] }) {
+function X({ id: e, stops: t, c: s = [0.38, 0.3, 0.8] }) {
   return /* @__PURE__ */ n("radialGradient", { id: e, cx: s[0], cy: s[1], r: s[2], children: t.map(([r, i, o], l) => /* @__PURE__ */ n("stop", { offset: r, stopColor: i, stopOpacity: o ?? 1 }, l)) });
 }
 function ne({ x: e = 0, y: t = 0, tx: s = 0, ty: r = 0, r: i, className: o = "", children: l }) {
@@ -196,7 +196,7 @@ function ae({ c: e, x: t, y: s, side: r, e: i }) {
     i.lashes && /* @__PURE__ */ n("path", { d: `M${r * c} ${f * 0.42}q${r * 2.4}-.4 ${r * 4}-3.4`, fill: "none", stroke: a, strokeWidth: "2.1", strokeLinecap: "round" })
   ] }) });
 }
-function D({ c: e, x: t, y: s, side: r, color: i, w: o = 9, h: l = 3 }) {
+function W({ c: e, x: t, y: s, side: r, color: i, w: o = 9, h: l = 3 }) {
   const [a, c] = r === 1 ? e.pose.face.browR : e.pose.face.browL;
   return /* @__PURE__ */ n(ne, { x: t, y: s, ty: a, r: r * (c + 5), children: /* @__PURE__ */ n("path", { d: `M${-r * o} 1.4Q${-r * o * 0.2} ${-l - 1.6} ${r * o} 0.8Q${-r * o * 0.1} ${-l * 0.2} ${-r * o} ${1.4 + l * 0.75}Z`, fill: i, stroke: i, strokeWidth: "1", strokeLinejoin: "round" }) });
 }
@@ -276,7 +276,7 @@ function ge(e, t, s, r) {
     /* @__PURE__ */ n(S, { id: e.id("hair"), a: [0.15, 0, 0.8, 1], stops: [C(t, 0.22), t, b(t, 0.32)] }),
     /* @__PURE__ */ n(S, { id: e.id("top"), a: [0.1, 0, 0.85, 1], stops: [C(s, 0.14), s, b(s, 0.22)] }),
     /* @__PURE__ */ n(S, { id: e.id("sleeve"), a: [0, 0, 1, 0.2], stops: [b(s, 0.1), s, C(s, 0.1)] }),
-    /* @__PURE__ */ n(Y, { id: e.id("blush"), c: [0.5, 0.5, 0.5], stops: [[0, "#ef5f5f", 0.42], [1, "#ef5f5f", 0]] }),
+    /* @__PURE__ */ n(X, { id: e.id("blush"), c: [0.5, 0.5, 0.5], stops: [[0, "#ef5f5f", 0.42], [1, "#ef5f5f", 0]] }),
     r
   ] });
 }
@@ -361,8 +361,8 @@ const Me = (e, t, s = 0.94) => /* @__PURE__ */ n(ce, { shape: t, fill: w(e.p.ski
       /* @__PURE__ */ n("path", { d: "M-35 88C-33 100-29 106-22.5 110C-12 119 12 119 22.5 110C29 106 33 100 35 88C31 98 24 101 17 98.5C9 94.5-9 94.5-17 98.5C-24 101-31 98-35 88Z", fill: t, opacity: "0.13" }),
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 103, line: "#6d2c2a" }),
       /* @__PURE__ */ n(xe, { c: e, e: { rx: 7.6, ry: 8, iris: "#5a3b22", line: Ee } }),
-      /* @__PURE__ */ n(D, { c: e, x: -15.6, y: 63.5, side: -1, color: b(t, 0.15), w: 9.6, h: 3.6 }),
-      /* @__PURE__ */ n(D, { c: e, x: 15.6, y: 63.5, side: 1, color: b(t, 0.15), w: 9.6, h: 3.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: -15.6, y: 63.5, side: -1, color: b(t, 0.15), w: 9.6, h: 3.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: 15.6, y: 63.5, side: 1, color: b(t, 0.15), w: 9.6, h: 3.6 }),
       /* @__PURE__ */ u("g", { fill: "#ffffff", fillOpacity: "0.1", stroke: "#20283c", strokeWidth: "2.5", children: [
         /* @__PURE__ */ n("rect", { x: "-28.4", y: "67.6", width: "24.6", height: "21.4", rx: "8" }),
         /* @__PURE__ */ n("rect", { x: "3.8", y: "67.6", width: "24.6", height: "21.4", rx: "8" }),
@@ -424,8 +424,8 @@ const Me = (e, t, s = 0.94) => /* @__PURE__ */ n(ce, { shape: t, fill: w(e.p.ski
       /* @__PURE__ */ n("g", { fill: w(e.p.skin, "#a4482a", 0.45), opacity: "0.75", children: [[-24, 88], [-19.6, 90.4], [-15.6, 87.6], [24, 88], [19.6, 90.4], [15.6, 87.6]].map(([s, r]) => /* @__PURE__ */ n("circle", { cx: s, cy: r, r: "0.95" }, s)) }),
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 102, line: "#a63a44" }),
       /* @__PURE__ */ n(xe, { c: e, e: { rx: 8.4, ry: 9.4, iris: "#3f8f6b", line: Ee, lashes: !0 } }),
-      /* @__PURE__ */ n(D, { c: e, x: -15.4, y: 62, side: -1, color: b(t, 0.22), w: 8.6, h: 2.4 }),
-      /* @__PURE__ */ n(D, { c: e, x: 15.4, y: 62, side: 1, color: b(t, 0.22), w: 8.6, h: 2.4 }),
+      /* @__PURE__ */ n(W, { c: e, x: -15.4, y: 62, side: -1, color: b(t, 0.22), w: 8.6, h: 2.4 }),
+      /* @__PURE__ */ n(W, { c: e, x: 15.4, y: 62, side: 1, color: b(t, 0.22), w: 8.6, h: 2.4 }),
       /* @__PURE__ */ n("path", { d: "M-38 86C-45 60-42 36-28 24C-12 9 18 8 32 25C43 38 44 62 38 86C36 74 36 62 31 53C22 48 8 42-4 30C-12 42-26 48-31 54C-36 64-35 76-38 86Z", fill: e.url("hair") }),
       /* @__PURE__ */ n("path", { d: "M-4 30C-14 40-26 46-31 54M-4 30C8 42 22 48 31 53", fill: "none", stroke: b(t, 0.35), strokeWidth: "1.4", opacity: "0.5" }),
       /* @__PURE__ */ n("path", { d: "M-32 44C-28 32-20 24-10 20M12 21C22 25 30 34 33 44", fill: "none", stroke: C(t, 0.42), strokeWidth: "2.4", strokeLinecap: "round", opacity: "0.6" }),
@@ -498,8 +498,8 @@ const Me = (e, t, s = 0.94) => /* @__PURE__ */ n(ce, { shape: t, fill: w(e.p.ski
       /* @__PURE__ */ n(ye, { c: e, face: "M-34.5 66C-36 34 36 34 34.5 66C35 83 31 96 18.5 108.5C9 118.6-9 118.6-18.5 108.5C-31 96-35 83-34.5 66Z", blush: 0.8 }),
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 102.5, line: "#8c2440", s: 0.96 }),
       /* @__PURE__ */ n(xe, { c: e, e: { rx: 8.4, ry: 8.4, iris: "#6b4423", line: "#170f14", lashes: !0 } }),
-      /* @__PURE__ */ n(D, { c: e, x: -15.4, y: 62.5, side: -1, color: t, w: 9.4, h: 2.6 }),
-      /* @__PURE__ */ n(D, { c: e, x: 15.4, y: 62.5, side: 1, color: t, w: 9.4, h: 2.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: -15.4, y: 62.5, side: -1, color: t, w: 9.4, h: 2.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: 15.4, y: 62.5, side: 1, color: t, w: 9.4, h: 2.6 }),
       /* @__PURE__ */ n("path", { d: "M0 30C-14 34-31 46-33.6 64C-34.6 72-36 78-38 82C-46 50-34 17 0 17C34 17 46 50 38 82C36 78 34.6 72 33.6 64C31 46 14 34 0 30Z", fill: e.url("hair") }),
       /* @__PURE__ */ n("path", { d: "M0 18V30", stroke: b(t, 0.5), strokeWidth: "1.2" }),
       /* @__PURE__ */ n("path", { d: "M-7 24C-22 28-34 42-36 58M7 24C22 28 34 42 36 58", fill: "none", stroke: C(t, 0.4), strokeWidth: "1.8", strokeLinecap: "round", opacity: "0.5" }),
@@ -576,8 +576,8 @@ const Me = (e, t, s = 0.94) => /* @__PURE__ */ n(ce, { shape: t, fill: w(e.p.ski
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 105, line: "#8a3b34" }),
       /* @__PURE__ */ n("path", { d: "M0 95C-5 91.6-15 93-19 100C-12 99.6-5 101 0 98.4C5 101 12 99.6 19 100C15 93 5 91.6 0 95Z", fill: t }),
       /* @__PURE__ */ n(xe, { c: e, e: { rx: 8, ry: 8.8, iris: "#4a2c18", line: Ee } }),
-      /* @__PURE__ */ n(D, { c: e, x: -15.6, y: 63, side: -1, color: t, w: 10, h: 4.4 }),
-      /* @__PURE__ */ n(D, { c: e, x: 15.6, y: 63, side: 1, color: t, w: 10, h: 4.4 }),
+      /* @__PURE__ */ n(W, { c: e, x: -15.6, y: 63, side: -1, color: t, w: 10, h: 4.4 }),
+      /* @__PURE__ */ n(W, { c: e, x: 15.6, y: 63, side: 1, color: t, w: 10, h: 4.4 }),
       s.map(([r, i, o], l) => /* @__PURE__ */ n("circle", { cx: r, cy: i, r: o, fill: l % 3 === 1 ? w(t, "#ffffff", 0.06) : t }, l)),
       s.map(([r, i, o], l) => /* @__PURE__ */ n("path", { d: `M${r - o * 0.55} ${i + o * 0.05}A${o * 0.56} ${o * 0.56} 0 0 1 ${r + o * 0.3} ${i - o * 0.48}`, fill: "none", stroke: C(t, 0.34), strokeWidth: "1.9", strokeLinecap: "round", opacity: "0.55" }, l))
     ] });
@@ -631,8 +631,8 @@ const Me = (e, t, s = 0.94) => /* @__PURE__ */ n(ce, { shape: t, fill: w(e.p.ski
       /* @__PURE__ */ n(ye, { c: e, face: Dt, blush: 1.25, ears: !1 }),
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 102, line: "#a34550", s: 0.94 }),
       /* @__PURE__ */ n(xe, { c: e, e: { rx: 8.2, ry: 9, iris: "#4b3528", line: Ee, lashes: !0 } }),
-      /* @__PURE__ */ n(D, { c: e, x: -15.4, y: 64, side: -1, color: w(t, e.p.skin, 0.15), w: 7.8, h: 2 }),
-      /* @__PURE__ */ n(D, { c: e, x: 15.4, y: 64, side: 1, color: w(t, e.p.skin, 0.15), w: 7.8, h: 2 }),
+      /* @__PURE__ */ n(W, { c: e, x: -15.4, y: 64, side: -1, color: w(t, e.p.skin, 0.15), w: 7.8, h: 2 }),
+      /* @__PURE__ */ n(W, { c: e, x: 15.4, y: 64, side: 1, color: w(t, e.p.skin, 0.15), w: 7.8, h: 2 }),
       /* @__PURE__ */ n("path", { d: "M-33 50C-34 74-31 96-37 121C-49 119-50 96-46 74C-46 38-32 15 0 15C32 15 46 38 46 74C50 96 49 119 37 121C31 96 34 74 33 50C22 57 9 59 0 58.5C-9 59-22 57-33 50Z", fill: e.url("hair") }),
       /* @__PURE__ */ n("path", { d: "M-33 50C-22 57-9 59 0 58.5C9 59 22 57 33 50", fill: "none", stroke: b(t, 0.5), strokeWidth: "1.3", opacity: "0.7" }),
       /* @__PURE__ */ n("path", { d: "M-14 57L-12 42M4 58L4 42M19 55L16 41", stroke: b(t, 0.4), strokeWidth: "1.2", strokeLinecap: "round", opacity: "0.6" }),
@@ -684,7 +684,7 @@ const mn = {
     /* @__PURE__ */ n(S, { id: e.id("limb"), a: [0, 0, 1, 0], stops: ["#f7fafd", "#cbd8e5", "#94a7bb"] }),
     /* @__PURE__ */ n(S, { id: e.id("glass"), a: [0.2, 0, 0.7, 1], stops: ["#26384d", e.p.secondary, "#070a0e"] }),
     /* @__PURE__ */ n(S, { id: e.id("joint"), stops: [C(e.p.primary, 0.15), b(e.p.primary, 0.4)] }),
-    /* @__PURE__ */ n(Y, { id: e.id("core"), c: [0.5, 0.5, 0.5], stops: [[0, "#ffffff"], [0.4, e.p.accent], [1, e.p.accent, 0]] }),
+    /* @__PURE__ */ n(X, { id: e.id("core"), c: [0.5, 0.5, 0.5], stops: [[0, "#ffffff"], [0.4, e.p.accent], [1, e.p.accent, 0]] }),
     /* @__PURE__ */ u("linearGradient", { id: e.id("beam"), x1: "0", y1: "0", x2: "0", y2: "1", children: [
       /* @__PURE__ */ n("stop", { offset: "0", stopColor: e.p.accent, stopOpacity: ".75" }),
       /* @__PURE__ */ n("stop", { offset: "1", stopColor: e.p.accent, stopOpacity: "0" })
@@ -742,11 +742,11 @@ const mn = {
   cue: { dx: 6, dy: -8 },
   poses: (e) => ({ idle: { R: { x: e.sx + 26, y: e.sy + 32, h: -24, hand: "relax" }, L: { x: e.sx + 26, y: e.sy + 32, h: -24, hand: "relax" } } }),
   defs: (e) => /* @__PURE__ */ u(y, { children: [
-    /* @__PURE__ */ n(Y, { id: e.id("orb"), c: [0.34, 0.26, 0.86], stops: [[0, C(e.p.accent, 0.62)], [0.3, e.p.accent], [0.68, e.p.primary], [1, "#2a1770"]] }),
-    /* @__PURE__ */ n(Y, { id: e.id("aura"), c: [0.5, 0.5, 0.5], stops: [[0.45, e.p.glow, 0.55], [1, e.p.glow, 0]] }),
-    /* @__PURE__ */ n(Y, { id: e.id("rim"), c: [0.5, 0.42, 0.58], stops: [[0.76, "#7ff0ff", 0], [1, "#7ff0ff", 0.75]] }),
+    /* @__PURE__ */ n(X, { id: e.id("orb"), c: [0.34, 0.26, 0.86], stops: [[0, C(e.p.accent, 0.62)], [0.3, e.p.accent], [0.68, e.p.primary], [1, "#2a1770"]] }),
+    /* @__PURE__ */ n(X, { id: e.id("aura"), c: [0.5, 0.5, 0.5], stops: [[0.45, e.p.glow, 0.55], [1, e.p.glow, 0]] }),
+    /* @__PURE__ */ n(X, { id: e.id("rim"), c: [0.5, 0.42, 0.58], stops: [[0.76, "#7ff0ff", 0], [1, "#7ff0ff", 0.75]] }),
     /* @__PURE__ */ n(S, { id: e.id("ring"), a: [0, 0, 1, 0], stops: ["#ffd7f4", C(e.p.accent, 0.3), "#7ff0ff"] }),
-    /* @__PURE__ */ n(Y, { id: e.id("mitt"), stops: [[0, "#ffffff"], [0.5, C(e.p.accent, 0.45)], [1, e.p.primary]] })
+    /* @__PURE__ */ n(X, { id: e.id("mitt"), stops: [[0, "#ffffff"], [0.5, C(e.p.accent, 0.45)], [1, e.p.primary]] })
   ] }),
   headBack: (e) => /* @__PURE__ */ u(y, { children: [
     /* @__PURE__ */ n("circle", { className: "nx-glow", cx: "0", cy: "122", r: "80", fill: e.url("aura") }),
@@ -793,7 +793,7 @@ const mn = {
   defs: (e) => /* @__PURE__ */ u(y, { children: [
     /* @__PURE__ */ n(S, { id: e.id("body"), a: [0.1, 0, 0.8, 1], stops: [C(e.p.primary, 0.32), e.p.primary, w(e.p.primary, "#e8872a", 0.55)] }),
     /* @__PURE__ */ n(S, { id: e.id("side"), stops: [w(e.p.primary, "#e8872a", 0.6), w(e.p.primary, "#b9551b", 0.75)] }),
-    /* @__PURE__ */ n(Y, { id: e.id("face"), c: [0.45, 0.3, 0.8], stops: [[0, "#fffbe8"], [1, "#ffe9a8"]] })
+    /* @__PURE__ */ n(X, { id: e.id("face"), c: [0.45, 0.3, 0.8], stops: [[0, "#fffbe8"], [1, "#ffe9a8"]] })
   ] }),
   back: (e) => (
     // Tail: a cable ending in a plug.
@@ -841,8 +841,8 @@ const mn = {
     /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, x: -2, y: 123, line: "#7a3b2a", s: 0.95, teeth: !1 }),
     /* @__PURE__ */ n(ae, { c: e, x: -21, y: 101, side: -1, e: { rx: 12, ry: 13.5, iris: "#4a3aa8", lid: "#ffd568", line: e.p.secondary, ir: 9.5 } }),
     /* @__PURE__ */ n(ae, { c: e, x: 17, y: 101, side: 1, e: { rx: 12, ry: 13.5, iris: "#4a3aa8", lid: "#ffd568", line: e.p.secondary, ir: 9.5 } }),
-    /* @__PURE__ */ n(D, { c: e, x: -21, y: 80, side: -1, color: w(e.p.primary, "#a2471b", 0.8), w: 7, h: 3 }),
-    /* @__PURE__ */ n(D, { c: e, x: 17, y: 80, side: 1, color: w(e.p.primary, "#a2471b", 0.8), w: 7, h: 3 })
+    /* @__PURE__ */ n(W, { c: e, x: -21, y: 80, side: -1, color: w(e.p.primary, "#a2471b", 0.8), w: 7, h: 3 }),
+    /* @__PURE__ */ n(W, { c: e, x: 17, y: 80, side: 1, color: w(e.p.primary, "#a2471b", 0.8), w: 7, h: 3 })
   ] }),
   upperArm: (e) => /* @__PURE__ */ n("path", { d: U(27, 9, 8), fill: e.url("side") }),
   foreArm: (e) => /* @__PURE__ */ n("path", { d: U(25, 8, 7.6), fill: e.url("body") }),
@@ -932,7 +932,7 @@ const mn = {
   defs: (e) => /* @__PURE__ */ u(y, { children: [
     /* @__PURE__ */ n(S, { id: e.id("fur"), a: [0.1, 0, 0.8, 1], stops: [C(e.p.primary, 0.34), e.p.primary, w(e.p.primary, "#1f8f83", 0.5)] }),
     /* @__PURE__ */ n(S, { id: e.id("ear"), stops: ["#fff3c4", e.p.accent] }),
-    /* @__PURE__ */ n(Y, { id: e.id("lamp"), c: [0.5, 0.5, 0.5], stops: [[0, "#ffffff"], [0.32, "#ffe89a"], [0.5, e.p.accent, 0.55], [1, e.p.accent, 0]] }),
+    /* @__PURE__ */ n(X, { id: e.id("lamp"), c: [0.5, 0.5, 0.5], stops: [[0, "#ffffff"], [0.32, "#ffe89a"], [0.5, e.p.accent, 0.55], [1, e.p.accent, 0]] }),
     /* @__PURE__ */ n(S, { id: e.id("wing"), a: [0, 0, 1, 1], stops: ["#ffffff", "#b8f3ff", "#c9b6ff"] })
   ] }),
   back: (e) => /* @__PURE__ */ u(y, { children: [
@@ -972,8 +972,8 @@ const mn = {
       [-1, 1].map((s) => /* @__PURE__ */ n("ellipse", { cx: s * 31, cy: "129", rx: "7.5", ry: "5", fill: "#ff9fb0", opacity: "0.7" }, s)),
       /* @__PURE__ */ n(ae, { c: e, x: -20, y: 111, side: -1, e: { rx: 11.5, ry: 13.5, iris: "#1f7f8c", lid: "#dff3d6", line: "#24353a", ir: 10 } }),
       /* @__PURE__ */ n(ae, { c: e, x: 20, y: 111, side: 1, e: { rx: 11.5, ry: 13.5, iris: "#1f7f8c", lid: "#dff3d6", line: "#24353a", ir: 10 } }),
-      /* @__PURE__ */ n(D, { c: e, x: -20, y: 90, side: -1, color: t, w: 6.5, h: 2.6 }),
-      /* @__PURE__ */ n(D, { c: e, x: 20, y: 90, side: 1, color: t, w: 6.5, h: 2.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: -20, y: 90, side: -1, color: t, w: 6.5, h: 2.6 }),
+      /* @__PURE__ */ n(W, { c: e, x: 20, y: 90, side: 1, color: t, w: 6.5, h: 2.6 }),
       /* @__PURE__ */ n("path", { d: "M-4.5 124.5Q0 121.5 4.5 124.5Q3.5 129.5 0 130.5Q-3.5 129.5-4.5 124.5Z", fill: "#f0788c" }),
       /* @__PURE__ */ n(se, { shape: e.pose.face.mouth, y: 136, line: "#5a3a3a", s: 0.8, teeth: !1 })
     ] });
@@ -1141,7 +1141,7 @@ function vn(e) {
 }
 const Sn = 80, En = [-156, -16, 312];
 function Fn({ character: e, state: t, size: s = 72, reducedMotion: r = !1, view: i = "auto" }) {
-  var H, W, z, ee, Z;
+  var D, Z, z, te, H;
   const o = tn().replace(/[^\w-]/g, ""), l = j(null), a = $e[e.id] ?? $e.alex, c = i === "bust" || i === "auto" && s < Sn, h = c ? In(a, t) : Wt(a, t);
   P(() => {
     if (!(!l.current || r))
@@ -1161,20 +1161,20 @@ function Fn({ character: e, state: t, size: s = 72, reducedMotion: r = !1, view:
     "--nx-breathe": `${a.tempo.breathe}ms`
   }, { m: A } = a, Q = e.palette.cue ?? e.palette.primary;
   return /* @__PURE__ */ n("div", { ref: l, className: g, style: M, "aria-hidden": "true", children: /* @__PURE__ */ u("svg", { viewBox: `${p} ${f} ${m} ${m}`, width: s, height: s, focusable: "false", children: [
-    /* @__PURE__ */ n("defs", { children: (H = a.defs) == null ? void 0 : H.call(a, d) }),
+    /* @__PURE__ */ n("defs", { children: (D = a.defs) == null ? void 0 : D.call(a, d) }),
     !c && /* @__PURE__ */ n("ellipse", { className: "nx-shadow", cx: "0", cy: a.full && a.floats ? a.full[1] + a.full[2] - 12 : 288, rx: a.floats ? 30 : 46, ry: a.floats ? 4 : 6, fill: "#141a2e", opacity: "0.16" }),
     /* @__PURE__ */ n("g", { className: "nx-stage", children: /* @__PURE__ */ n(ne, { y: 200, ty: h.root.y, r: h.root.r, children: /* @__PURE__ */ n("g", { transform: "translate(0 -200)", children: /* @__PURE__ */ u("g", { className: "nx-bounce", children: [
-      /* @__PURE__ */ n("g", { className: "nx-breathe", children: (W = a.back) == null ? void 0 : W.call(a, d) }),
+      /* @__PURE__ */ n("g", { className: "nx-breathe", children: (Z = a.back) == null ? void 0 : Z.call(a, d) }),
       a.headBack && /* @__PURE__ */ n(bt, { art: a, pose: h, children: a.headBack(d) }),
       (z = a.legs) == null ? void 0 : z.call(a, d),
       /* @__PURE__ */ u("g", { className: "nx-breathe", children: [
-        (ee = a.torso) == null ? void 0 : ee.call(a, d),
+        (te = a.torso) == null ? void 0 : te.call(a, d),
         /* @__PURE__ */ n(bt, { art: a, pose: h, children: a.head(d) }),
         /* @__PURE__ */ u(ne, { r: 0, ty: h.shrug, children: [
           /* @__PURE__ */ n("g", { transform: "scale(-1 1)", children: /* @__PURE__ */ n(wt, { art: a, c: d, side: "L" }) }),
           /* @__PURE__ */ n(wt, { art: a, c: d, side: "R" })
         ] }),
-        (Z = a.front) == null ? void 0 : Z.call(a, d)
+        (H = a.front) == null ? void 0 : H.call(a, d)
       ] }),
       h.prop === "card" && /* @__PURE__ */ n(an, { sx: A.sx, sy: A.sy, color: Q }),
       /* @__PURE__ */ n(rn, { cue: a.cue, fx: h.fx, hw: A.hw, ear: A.ear, sx: A.sx, sy: A.sy, color: Q, maxX: c ? m * 0.33 : void 0 }, t)
@@ -1288,7 +1288,7 @@ function be(e) {
       return "idle";
   }
 }
-function X(e) {
+function q(e) {
   return Array.isArray ? Array.isArray(e) : Vt(e) === "[object Array]";
 }
 function _n(e) {
@@ -1348,7 +1348,7 @@ var Pn = class {
 };
 function Pt(e) {
   let t = null, s = null, r = null, i = 1, o = null;
-  if (_(e) || X(e))
+  if (_(e) || q(e))
     r = e, t = At(e), s = Ae(e);
   else {
     if (!Lt.call(e, "name")) throw new Error(Bn("name"));
@@ -1366,10 +1366,10 @@ function Pt(e) {
   };
 }
 function At(e) {
-  return X(e) ? e : e.split(".");
+  return q(e) ? e : e.split(".");
 }
 function Ae(e) {
-  return X(e) ? e.join(".") : e;
+  return q(e) ? e.join(".") : e;
 }
 function zn(e, t) {
   const s = [];
@@ -1387,7 +1387,7 @@ function zn(e, t) {
           v: Ve(h),
           i: c
         } : Ve(h));
-        else if (X(h)) {
+        else if (q(h)) {
           r = !0;
           for (let d = 0, p = h.length; d < p; d += 1) i(h[d], l, a + 1, d);
         } else l.length && i(h, l, a + 1, c);
@@ -1524,7 +1524,7 @@ var tt = class {
     for (let r = 0, i = this.keys.length; r < i; r++) {
       const o = this.keys[r], l = o.getFn ? o.getFn(e) : this.getFn(e, o.path);
       if (O(l)) {
-        if (X(l)) {
+        if (q(l)) {
           const a = [];
           for (let c = 0, h = l.length; c < h; c += 1) {
             const d = l[c];
@@ -1603,38 +1603,38 @@ function es(e, t, s, { location: r = k.location, distance: i = k.distance, thres
     const T = Math.abs(f - R);
     return i ? F + T / i : T ? 1 : F;
   }, A = a > 1 || c, Q = A ? Array(p) : [];
-  let H;
-  for (; (H = e.indexOf(t, g)) > -1; ) {
-    const v = M(0, H);
-    if (m = Math.min(v, m), g = H + d, A) {
+  let D;
+  for (; (D = e.indexOf(t, g)) > -1; ) {
+    const v = M(0, D);
+    if (m = Math.min(v, m), g = D + d, A) {
       let R = 0;
       for (; R < d; )
-        Q[H + R] = 1, R += 1;
+        Q[D + R] = 1, R += 1;
     }
   }
   g = -1;
-  let W = [], z = 1, ee = 0, Z = d + p;
+  let Z = [], z = 1, te = 0, H = d + p;
   const K = 1 << d - 1;
   for (let v = 0; v < d; v += 1) {
-    let R = 0, F = Z;
+    let R = 0, F = H;
     for (; R < F; )
-      M(v, f + F) <= m ? R = F : Z = F, F = Math.floor((Z - R) / 2 + R);
-    Z = F;
+      M(v, f + F) <= m ? R = F : H = F, F = Math.floor((H - R) / 2 + R);
+    H = F;
     let T = Math.max(1, f - F + 1);
     const G = l ? p : Math.min(f + F, p) + d, B = Array(G + 2);
     B[G + 1] = (1 << v) - 1;
     for (let L = G; L >= T; L -= 1) {
       const ie = L - 1, Ne = s[e[ie]];
-      if (B[L] = (B[L + 1] << 1 | 1) & Ne, v && (B[L] |= (W[L + 1] | W[L]) << 1 | 1 | W[L + 1]), B[L] & K && (z = M(v, ie), z <= m)) {
-        if (m = z, g = ie, ee = v, g <= f) break;
+      if (B[L] = (B[L + 1] << 1 | 1) & Ne, v && (B[L] |= (Z[L + 1] | Z[L]) << 1 | 1 | Z[L + 1]), B[L] & K && (z = M(v, ie), z <= m)) {
+        if (m = z, g = ie, te = v, g <= f) break;
         T = Math.max(1, 2 * f - g);
       }
     }
     if (M(v + 1, f) > m) break;
-    W = B;
+    Z = B;
   }
   if (A && g >= 0) {
-    const v = Math.min(p - 1, g + d - 1 + ee);
+    const v = Math.min(p - 1, g + d - 1 + te);
     for (let R = g; R <= v; R += 1) s[e[R]] && (Q[R] = 1);
   }
   const re = {
@@ -1726,7 +1726,7 @@ var st = class {
     const { location: i, distance: o, threshold: l, findAllMatches: a, minMatchCharLength: c, ignoreLocation: h } = this.options, d = [];
     let p = 0, f = !1;
     this.chunks.forEach(({ pattern: g, alphabet: M, startIndex: A }) => {
-      const { isMatch: Q, score: H, indices: W } = es(e, g, M, {
+      const { isMatch: Q, score: D, indices: Z } = es(e, g, M, {
         location: i + A,
         distance: o,
         threshold: l,
@@ -1735,7 +1735,7 @@ var st = class {
         includeMatches: r,
         ignoreLocation: h
       });
-      Q && (f = !0), p += H, Q && W && d.push(...W);
+      Q && (f = !0), p += D, Q && Z && d.push(...Z);
     });
     const m = {
       isMatch: f,
@@ -2018,7 +2018,7 @@ const Se = {
 }, Ue = {
   PATH: "$path",
   PATTERN: "$val"
-}, Ke = (e) => !!(e[Se.AND] || e[Se.OR]), hs = (e) => !!e[Ue.PATH], ds = (e) => !X(e) && Ot(e) && !Ke(e), St = (e) => ({ [Se.AND]: Object.keys(e).map((t) => ({ [t]: e[t] })) });
+}, Ke = (e) => !!(e[Se.AND] || e[Se.OR]), hs = (e) => !!e[Ue.PATH], ds = (e) => !q(e) && Ot(e) && !Ke(e), St = (e) => ({ [Se.AND]: Object.keys(e).map((t) => ({ [t]: e[t] })) });
 function Ut(e, t, { auto: s = !0 } = {}) {
   const r = (i) => {
     if (_(i)) {
@@ -2045,7 +2045,7 @@ function Ut(e, t, { auto: s = !0 } = {}) {
     };
     return o.forEach((c) => {
       const h = i[c];
-      X(h) && h.forEach((d) => {
+      q(h) && h.forEach((d) => {
         a.children.push(r(d));
       });
     }), a;
@@ -2261,7 +2261,7 @@ function Ft(e, t) {
   for (const [a, c] of e.docTermFieldHits) l.set(a > i ? r(a) : a, c);
   e.docTermFieldHits = l;
 }
-var q = class {
+var ee = class {
   constructor(e, t, s) {
     this.options = {
       ...k,
@@ -2450,7 +2450,7 @@ var q = class {
   _findMatches({ key: e, value: t, searcher: s }) {
     if (!O(t)) return [];
     const r = [];
-    if (X(t)) t.forEach(({ v: i, i: o, n: l }) => {
+    if (q(t)) t.forEach(({ v: i, i: o, n: l }) => {
       if (!O(i)) return;
       const a = s.searchIn(i);
       if (a.isMatch) {
@@ -2498,24 +2498,24 @@ var q = class {
     return s.size === t;
   }
 };
-q.version = "7.5.0";
-q.createIndex = zt;
-q.parseIndex = Xn;
-q.config = k;
-q.match = function(e, t, s) {
+ee.version = "7.5.0";
+ee.createIndex = zt;
+ee.parseIndex = Xn;
+ee.config = k;
+ee.match = function(e, t, s) {
   if (s && s.useTokenSearch) throw new Error(Vn);
   return ve(e, {
     ...k,
     ...s
   }).searchIn(t);
 };
-q.parseQuery = Ut;
+ee.parseQuery = Ut;
 rt(cs);
 rt(xs);
-q.use = function(...e) {
+ee.use = function(...e) {
   e.forEach((t) => rt(t));
 };
-var ws = q;
+var ws = ee;
 const It = {
   en: "I'm not sure about that one. I can connect you with a team member, or you can rephrase your question.",
   de: "Das weiß ich leider nicht genau. Ich kann Sie gerne mit einem Teammitglied verbinden, oder Sie formulieren die Frage anders."
@@ -2944,7 +2944,8 @@ const Qt = {
     mute: "Mute voice",
     unmute: "Unmute voice",
     startListening: "Start voice input",
-    stopListening: "Stop voice input"
+    stopListening: "Stop voice input",
+    privacyNotice: "Messages are saved to improve answers. Please don't share sensitive personal information."
   },
   de: {
     inputPlaceholder: "Nachricht eingeben...",
@@ -2956,10 +2957,11 @@ const Qt = {
     mute: "Stumm schalten",
     unmute: "Ton einschalten",
     startListening: "Spracheingabe starten",
-    stopListening: "Spracheingabe beenden"
+    stopListening: "Spracheingabe beenden",
+    privacyNotice: "Nachrichten werden gespeichert, um Antworten zu verbessern. Bitte keine sensiblen persönlichen Daten angeben."
   }
 };
-function te(e, t) {
+function Y(e, t) {
   var s;
   return ((s = Qt[e]) == null ? void 0 : s[t]) ?? Qt.en[t] ?? t;
 }
@@ -3095,8 +3097,8 @@ function js({ config: e }) {
     defaultLanguage: e.defaultLanguage,
     position: e.position,
     allowRemoteVoice: e.allowRemoteVoice
-  }), r = ft[t.character] ?? ft.alex, [i, o] = N(!1), [l, a] = N(!1), c = j(null), h = j(null), d = j(null), p = j(e.defaultLanguage ?? "en"), [f, m] = N(p.current), [g, M] = N([]), [A, Q] = N(""), [H, W] = N(!1), [z, ee] = N("entering"), [Z, K] = N(null), re = j(null), v = j(void 0), R = Ps(), F = e.reducedMotion === "always" || e.reducedMotion !== "never" && R, T = Ts(f, (x) => _e(x)), G = Ws(t.allowRemoteVoice ?? !1), B = dt(() => new Ns(e), [e.tenantId, e.supabaseUrl, e.supabaseAnonKey]), L = dt(() => new Qn({ reducedMotion: F }), [F]), [ie, Ne] = N(null), [it, Jt] = N([]), [Qe, Yt] = N(e.greeting);
-  P(() => L.subscribe(ee), [L]), P(() => {
+  }), r = ft[t.character] ?? ft.alex, [i, o] = N(!1), [l, a] = N(!1), c = j(null), h = j(null), d = j(null), p = j(e.defaultLanguage ?? "en"), [f, m] = N(p.current), [g, M] = N([]), [A, Q] = N(""), [D, Z] = N(!1), [z, te] = N("entering"), [H, K] = N(null), re = j(null), v = j(void 0), R = Ps(), F = e.reducedMotion === "always" || e.reducedMotion !== "never" && R, T = Ts(f, (x) => _e(x)), G = Ws(t.allowRemoteVoice ?? !1), B = dt(() => new Ns(e), [e.tenantId, e.supabaseUrl, e.supabaseAnonKey]), L = dt(() => new Qn({ reducedMotion: F }), [F]), [ie, Ne] = N(null), [it, Jt] = N([]), [Qe, Yt] = N(e.greeting);
+  P(() => L.subscribe(te), [L]), P(() => {
     let x = !1;
     return (async () => {
       let V;
@@ -3138,11 +3140,11 @@ function js({ config: e }) {
     const x = h.current && getComputedStyle(h.current).display === "none";
     i && x && ((V = d.current) == null || V.focus({ preventScroll: !0 })), !i && ot.current && (!document.activeElement || document.activeElement === document.body) && ((E = h.current) == null || E.focus({ preventScroll: !0 })), ot.current = i;
   }, [i]), P(() => {
-    T.listening ? L.transition("listening") : L.getState() === "listening" && !H && L.transition("idle");
+    T.listening ? L.transition("listening") : L.getState() === "listening" && !D && L.transition("idle");
   }, [T.listening]), P(() => {
     const x = re.current;
-    x && (x.scrollTop = x.scrollHeight);
-  }, [g, H, Z]);
+    x && (g.length <= 1 && !D && !H ? x.scrollTop = 0 : x.scrollTop = x.scrollHeight);
+  }, [g, D, H]);
   function at() {
     if (l) return;
     const x = () => {
@@ -3162,9 +3164,9 @@ function js({ config: e }) {
     if (!x.trim() || !ie) return;
     const V = { id: fe(), role: "user", text: x, createdAt: (/* @__PURE__ */ new Date()).toISOString() };
     M(($) => [...$, V]), Q(""), B.logTurn("user", x).catch(() => {
-    }), L.transition("listening"), W(!0), await new Promise(($) => setTimeout($, 260 + Math.random() * 260)), L.transition("thinking");
+    }), L.transition("listening"), Z(!0), await new Promise(($) => setTimeout($, 260 + Math.random() * 260)), L.transition("thinking");
     const E = await ie.respond(x, f, { lastQuestion: v.current });
-    v.current = (I = E.sourceIds) != null && I.length ? x : v.current, await new Promise(($) => setTimeout($, 180)), W(!1);
+    v.current = (I = E.sourceIds) != null && I.length ? x : v.current, await new Promise(($) => setTimeout($, 180)), Z(!1);
     const oe = E.animation === "speaking" && ((he = E.cards) != null && he.length) ? "recommending" : E.animation;
     L.transition(oe, We(E.text));
     const Te = {
@@ -3203,38 +3205,39 @@ function js({ config: e }) {
         /* @__PURE__ */ n(Ct, { character: r, state: z, size: 56, reducedMotion: F }),
         /* @__PURE__ */ u("div", { children: [
           /* @__PURE__ */ n("div", { className: "nexa-header__name", children: t.assistantName ?? r.name }),
-          /* @__PURE__ */ n("div", { className: "nexa-header__status", children: te(f, "online") })
+          /* @__PURE__ */ n("div", { className: "nexa-header__status", children: Y(f, "online") })
         ] }),
         /* @__PURE__ */ u("div", { className: "nexa-header__actions", children: [
           G.supported && /* @__PURE__ */ n(
             "button",
             {
               className: "nexa-iconbtn",
-              "aria-label": te(f, G.muted ? "unmute" : "mute"),
+              "aria-label": Y(f, G.muted ? "unmute" : "mute"),
               onClick: () => G.setMuted((x) => !x),
               children: G.muted ? /* @__PURE__ */ n(Bs, {}) : /* @__PURE__ */ n(Zs, {})
             }
           ),
-          /* @__PURE__ */ n("button", { className: "nexa-iconbtn", ref: d, "aria-label": te(f, "close"), onClick: at, children: "✕" })
+          /* @__PURE__ */ n("button", { className: "nexa-iconbtn", ref: d, "aria-label": Y(f, "close"), onClick: at, children: "✕" })
         ] })
       ] }),
       /* @__PURE__ */ u("div", { className: "nexa-messages", ref: re, children: [
         g.map((x) => /* @__PURE__ */ n("div", { className: `nexa-bubble nexa-bubble--${x.role}`, children: x.text }, x.id)),
-        H && /* @__PURE__ */ u("div", { className: "nexa-typing", children: [
+        D && /* @__PURE__ */ u("div", { className: "nexa-typing", children: [
           /* @__PURE__ */ n("span", {}),
           /* @__PURE__ */ n("span", {}),
           /* @__PURE__ */ n("span", {})
         ] }),
-        Z && /* @__PURE__ */ u("div", { className: "nexa-bubble nexa-bubble--assistant", children: [
-          f === "de" ? `"${Be(Z.name, f)}" ausführen?` : `Go ahead with "${Be(Z.name, f)}"?`,
+        H && /* @__PURE__ */ u("div", { className: "nexa-bubble nexa-bubble--assistant", children: [
+          f === "de" ? `"${Be(H.name, f)}" ausführen?` : `Go ahead with "${Be(H.name, f)}"?`,
           /* @__PURE__ */ u("div", { className: "nexa-quickactions", style: { padding: "8px 0 0" }, children: [
-            /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => lt(Z), children: f === "de" ? "Ja" : "Yes" }),
+            /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => lt(H), children: f === "de" ? "Ja" : "Yes" }),
             /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => K(null), children: f === "de" ? "Abbrechen" : "Cancel" })
           ] })
-        ] })
+        ] }),
+        ct.length > 0 && g.length <= 1 && /* @__PURE__ */ n("div", { className: "nexa-quickactions", children: ct.map((x) => /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => _e(x), children: x }, x)) }),
+        it.length > 0 && g.length <= 1 && /* @__PURE__ */ n("div", { className: "nexa-quickactions", children: it.map((x) => /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => qt(x), children: Be(x.name, f) }, x.id)) })
       ] }),
-      ct.length > 0 && g.length <= 1 && /* @__PURE__ */ n("div", { className: "nexa-quickactions", children: ct.map((x) => /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => _e(x), children: x }, x)) }),
-      it.length > 0 && g.length <= 1 && /* @__PURE__ */ n("div", { className: "nexa-quickactions", children: it.map((x) => /* @__PURE__ */ n("button", { className: "nexa-chip", onClick: () => qt(x), children: Be(x.name, f) }, x.id)) }),
+      (e.showPrivacyNotice ?? !!e.supabaseUrl) && /* @__PURE__ */ n("div", { className: "nexa-privacynotice", children: Y(f, "privacyNotice") }),
       /* @__PURE__ */ u(
         "form",
         {
@@ -3249,8 +3252,8 @@ function js({ config: e }) {
                 className: "nexa-input",
                 value: A,
                 onChange: (x) => Q(x.target.value),
-                placeholder: te(f, "inputPlaceholder"),
-                "aria-label": te(f, "inputPlaceholder")
+                placeholder: Y(f, "inputPlaceholder"),
+                "aria-label": Y(f, "inputPlaceholder")
               }
             ),
             T.supported && /* @__PURE__ */ n(
@@ -3258,13 +3261,13 @@ function js({ config: e }) {
               {
                 type: "button",
                 className: "nexa-iconbtn",
-                "aria-label": te(f, T.listening ? "stopListening" : "startListening"),
+                "aria-label": Y(f, T.listening ? "stopListening" : "startListening"),
                 "aria-pressed": T.listening,
                 onClick: () => T.listening ? T.stop() : T.start(),
                 children: T.listening ? /* @__PURE__ */ n(Vs, {}) : /* @__PURE__ */ n(Os, {})
               }
             ),
-            /* @__PURE__ */ n("button", { className: "nexa-sendbtn", type: "submit", disabled: !A.trim(), "aria-label": te(f, "send"), children: "➤" })
+            /* @__PURE__ */ n("button", { className: "nexa-sendbtn", type: "submit", disabled: !A.trim(), "aria-label": Y(f, "send"), children: "➤" })
           ]
         }
       )

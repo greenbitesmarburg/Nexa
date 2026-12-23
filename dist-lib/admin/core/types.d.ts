@@ -71,6 +71,11 @@ export interface NexaConfig {
      * best match for the language. Off by default for privacy; turning it
      * on is a tenant/admin choice, not something the widget assumes. */
     allowRemoteVoice?: boolean;
+    /** Shows a one-line notice above the input bar that messages are saved.
+     * On by default whenever conversations are logged (supabaseUrl set) since
+     * there's no consent flow yet; set false once one exists, or if the host
+     * app shows its own notice elsewhere. */
+    showPrivacyNotice?: boolean;
     supabaseUrl?: string;
     /** The project's publishable key (sb_publishable_...). Safe in public code.
      * A legacy anon key also works until Supabase retires them at the end of 2026. */

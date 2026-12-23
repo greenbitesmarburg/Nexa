@@ -354,6 +354,10 @@ export function Widget({ config }: WidgetProps) {
             )}
           </div>
 
+          {(config.showPrivacyNotice ?? !!config.supabaseUrl) && (
+            <div className="nexa-privacynotice">{t(locale, "privacyNotice")}</div>
+          )}
+
           <form
             className="nexa-inputbar"
             onSubmit={(e) => {

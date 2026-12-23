@@ -13,6 +13,7 @@ export const UI_STRINGS: Record<string, Record<string, string>> = {
     unmute: "Unmute voice",
     startListening: "Start voice input",
     stopListening: "Stop voice input",
+    privacyNotice: "Messages are saved to improve answers. Please don't share sensitive personal information.",
   },
   de: {
     inputPlaceholder: "Nachricht eingeben...",
@@ -25,6 +26,7 @@ export const UI_STRINGS: Record<string, Record<string, string>> = {
     unmute: "Ton einschalten",
     startListening: "Spracheingabe starten",
     stopListening: "Spracheingabe beenden",
+    privacyNotice: "Nachrichten werden gespeichert, um Antworten zu verbessern. Bitte keine sensiblen persönlichen Daten angeben.",
   },
 };
 
