@@ -189,9 +189,20 @@ export function Widget({ config }: WidgetProps) {
   // end anchor: scrollIntoView() walks every scrollable ancestor, and on a
   // host page it can scroll the page's own document instead of (or as well
   // as) this container.
+  //
+  // The suggested-questions and action chips render inside this same
+  // scrollable area (so a long chip list doesn't squeeze the greeting into
+  // a sliver), so the very first render — greeting plus chips, often taller
+  // than the panel — must start scrolled to the TOP, not the bottom, or the
+  // greeting a visitor is meant to read first is scrolled out of view
+  // before they've seen it. Once a real exchange is under way (more than
+  // the initial greeting, or something transient like typing/a pending
+  // confirmation) it's back to keeping the latest reply in view.
   useEffect(() => {
     const el = messagesContainerRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (messages.length <= 1 && !isTyping && !pendingAction) el.scrollTop = 0;
+    else el.scrollTop = el.scrollHeight;
   }, [messages, isTyping, pendingAction]);
 
   function closePanel() {
@@ -317,23 +328,31 @@ export function Widget({ config }: WidgetProps) {
                 </div>
               </div>
             )}
+
+            {/* Rendered inside the scrollable area, not as fixed siblings below it:
+                a tenant with several suggested questions and action buttons can
+                easily have more chips than fit in the panel's fixed height, and
+                as fixed siblings they'd claim that space permanently, squeezing
+                the greeting above into a barely-visible sliver. In the scroll
+                flow they just make the conversation start taller, scrollable
+                like anything else — and the effect above keeps that scrolled to
+                the top so the greeting is what a visitor sees first. */}
+            {suggested.length > 0 && messages.length <= 1 && (
+              <div className="nexa-quickactions">
+                {suggested.map((q) => (
+                  <button key={q} className="nexa-chip" onClick={() => send(q)}>{q}</button>
+                ))}
+              </div>
+            )}
+
+            {actions.length > 0 && messages.length <= 1 && (
+              <div className="nexa-quickactions">
+                {actions.map((a) => (
+                  <button key={a.id} className="nexa-chip" onClick={() => runAction(a)}>{localized(a.name, locale)}</button>
+                ))}
+              </div>
+            )}
           </div>
-
-          {suggested.length > 0 && messages.length <= 1 && (
-            <div className="nexa-quickactions">
-              {suggested.map((q) => (
-                <button key={q} className="nexa-chip" onClick={() => send(q)}>{q}</button>
-              ))}
-            </div>
-          )}
-
-          {actions.length > 0 && messages.length <= 1 && (
-            <div className="nexa-quickactions">
-              {actions.map((a) => (
-                <button key={a.id} className="nexa-chip" onClick={() => runAction(a)}>{localized(a.name, locale)}</button>
-              ))}
-            </div>
-          )}
 
           <form
             className="nexa-inputbar"

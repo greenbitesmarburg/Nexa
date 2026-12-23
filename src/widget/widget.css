@@ -63,7 +63,24 @@
 .nexa-iconbtn { background: none; border: none; cursor: pointer; color: var(--nexa-muted); padding: 6px; border-radius: 8px; }
 .nexa-iconbtn:hover { background: var(--nexa-border); }
 
-.nexa-messages { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.nexa-messages {
+  flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  -webkit-overflow-scrolling: touch;
+  /* A visible scrollbar, not just the thin auto-hiding one most browsers show
+     by default — there can be more content here (greeting plus every
+     suggested question and action chip) than the fixed-height panel shows at
+     once, and a visitor needs some sign they can scroll for it. Firefox and
+     Safari/Chrome take separate properties; there is no standard way to make
+     a touch-scrolling mobile browser keep its scrollbar permanently drawn, so
+     this mainly helps desktop/trackpad use, where the rest of the layout fix
+     (chips no longer squeezing the scrollable area into a sliver) was the
+     bigger problem anyway. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--nexa-muted) transparent;
+}
+.nexa-messages::-webkit-scrollbar { width: 6px; }
+.nexa-messages::-webkit-scrollbar-track { background: transparent; }
+.nexa-messages::-webkit-scrollbar-thumb { background: var(--nexa-muted); border-radius: 999px; }
 .nexa-bubble { max-width: 82%; padding: 10px 13px; border-radius: 14px; font-size: 14px; line-height: 1.4; animation: nexa-bubble-in 180ms ease; }
 @keyframes nexa-bubble-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .nexa-bubble--user { align-self: flex-end; background: var(--nexa-brand); color: #fff; border-bottom-right-radius: 4px; }
